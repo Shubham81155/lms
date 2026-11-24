@@ -89,7 +89,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 
     // An account is only ever looked up in the organisation the request is for: the e-mail is never searched
     // across organisations, so a sign-in cannot land in, lock out, or reveal an account of another one.
-    const targetTenant = await lookupTenant(req.tenantHints);
+    let targetTenant = await lookupTenant(req.tenantHints);
     if (!targetTenant || tenantIsBlocked(targetTenant.status)) {
       await verifyPassword(password, null); // keep timing similar to the unknown-user path
       // Whether an organisation is suspended is not a secret of any account; its login page says so too.
@@ -97,11 +97,35 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
       return invalid();
     }
 
-    return await runWithTenant(targetTenant.id, async () => {
-      const user = await prisma.user.findFirst({
-        where: { tenantId: targetTenant.id, email: email.toLowerCase() },
+    let activeTenant = targetTenant;
+    let user = await runWithTenant(activeTenant.id, async () => {
+      return prisma.user.findFirst({
+        where: { tenantId: activeTenant.id, email: email.toLowerCase() },
         include: { tenant: true },
       });
+    });
+
+    // If not found in the default tenant on the base host, allow platform operator super admins to sign in
+    if (!user && config.PLATFORM_OPERATOR_TENANT && activeTenant.slug === config.DEFAULT_TENANT_SLUG) {
+      const operatorTenant = await prisma.tenant.findUnique({
+        where: { slug: config.PLATFORM_OPERATOR_TENANT },
+        select: { id: true, slug: true, name: true, status: true, customDomain: true },
+      });
+      if (operatorTenant && !tenantIsBlocked(operatorTenant.status)) {
+        const operatorUser = await runWithTenant(operatorTenant.id, async () => {
+          return prisma.user.findFirst({
+            where: { tenantId: operatorTenant.id, email: email.toLowerCase(), role: 'SUPER_ADMIN' },
+            include: { tenant: true },
+          });
+        });
+        if (operatorUser) {
+          user = operatorUser;
+          activeTenant = operatorTenant;
+        }
+      }
+    }
+
+    return await runWithTenant(activeTenant.id, async () => {
 
       if (user?.lockedUntil && user.lockedUntil > new Date()) {
         return res.status(423).json({
@@ -132,7 +156,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
         }
 
         await logAuditEvent({
-          tenantId: targetTenant.id,
+          tenantId: activeTenant.id,
           userId: user?.id ?? null,
           action: 'USER_LOGIN_FAILED',
           resourceType: 'USER',
@@ -169,7 +193,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
             });
           }
           await logAuditEvent({
-            tenantId: targetTenant.id,
+            tenantId: activeTenant.id,
             userId: user.id,
             action: 'USER_LOGIN_FAILED',
             resourceType: 'USER',
@@ -201,7 +225,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
       });
 
       await logAuditEvent({
-        tenantId: targetTenant.id,
+        tenantId: activeTenant.id,
         userId: updatedUser.id,
         action: 'USER_LOGIN',
         resourceType: 'USER',
@@ -210,7 +234,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
         userAgent: req.headers['user-agent'],
       });
 
-      return res.status(200).json({ user: { ...updatedUser, platformOperator: isPlatformOperator(updatedUser.role, targetTenant.slug) } });
+      return res.status(200).json({ user: { ...updatedUser, platformOperator: isPlatformOperator(updatedUser.role, activeTenant.slug) } });
     });
   } catch (error: unknown) {
     logger.error({ err: error }, 'Error in POST /api/v1/auth/login');
