@@ -29,9 +29,13 @@ manage people, sign-in and compliance; a platform operator runs the whole servic
   erasure, guardian consent for minors, consented support access, tenant offboarding with scheduled deletion.
 - **Billing.** Razorpay subscriptions, plan and seat limits, GST invoices, trials with a read-only grace period.
 - **Operations.** A production Docker stack (Caddy with automatic certificates, custom domains verified by DNS),
-  nightly encrypted backups with restore drills, Prometheus alerting, readiness and metrics endpoints.
+  nightly encrypted backups with restore drills, Prometheus alerting, Grafana dashboards, readiness and metrics
+  endpoints. CI builds all four production images on every push.
 - **Accessible and local.** WCAG 2.2 AA audit with zero axe violations for every role in light and dark themes, and a
-  complete Hindi interface (about 3,000 messages) with a test that keeps translations in step with the English keys.
+  complete Hindi interface (about 2,900 messages) with a test that keeps translations in step with the English keys.
+  The Hindi covers the security and compliance checks and the API's most common error messages too (they carry a
+  stable `code` the web app translates). The theme follows the device's light or dark setting, and layouts work on
+  phones down to 390 px.
 - **Typed end to end.** An OpenAPI description generated from the mounted routes, web types generated from it, and a
   test that fails when any route is not authenticated by default.
 
@@ -43,13 +47,13 @@ manage people, sign-in and compliance; a platform operator runs the whole servic
 | API      | Node.js, Express, Zod 4 validation, OpenAPI                                                          |
 | Data     | PostgreSQL 16 with row-level security, Prisma, optional Redis for shared rate limits                 |
 | Security | bcrypt, httpOnly JWT sessions re-checked on every request, AES-256-GCM field encryption, ClamAV scan |
-| Platform | Docker Compose, Caddy, Prometheus and Alertmanager, S3-compatible storage, LiveKit (live classes)    |
-| Quality  | Vitest, axe-core, ESLint, Prettier, GitHub Actions                                                   |
+| Platform | Docker Compose, Caddy, Prometheus, Alertmanager and Grafana, S3-compatible storage, LiveKit          |
+| Quality  | Vitest, axe-core, ESLint, Prettier, GitHub Actions (checks, tests, migrations, image builds)         |
 
 ## By the numbers
 
-About 100,000 lines of TypeScript across 498 files, 67 database models, 48 migrations, 327 documented API operations and
-more than 1,500 automated tests (1,206 for the API, 261 for the web app). Typecheck, lint (zero warnings) and formatting
+About 94,000 lines of TypeScript (not counting generated files) across 509 files, 67 database models, 48 migrations,
+325 documented API operations and almost 1,500 automated tests (1,217 for the API, 265 for the web app). Typecheck, lint (zero warnings) and formatting
 checks run in CI.
 
 ## Quick start
@@ -79,7 +83,8 @@ The platform operator console needs one more step: see "Create the platform oper
 
 Everything above is built and tested locally and in CI. It has **not** yet been run on a live server with real payments,
 a real identity provider, a real virus scanner or real webcams; those checks are listed in
-[docs/ROADMAP.md](docs/ROADMAP.md). The software reports measured facts about its own configuration
+[docs/ROADMAP.md](docs/ROADMAP.md). The Hindi legal and consent wording still needs a native reviewer: the messages
+are collected side by side in [docs/hindi-legal-review.csv](docs/hindi-legal-review.csv). The software reports measured facts about its own configuration
 (`GET /api/v1/admin/compliance`) and does not claim SOC 2, FERPA or other certification.
 What remains for a fully enterprise-grade launch is laid out in [docs/ENTERPRISE-ROADMAP.md](docs/ENTERPRISE-ROADMAP.md).
 
@@ -93,6 +98,7 @@ What remains for a fully enterprise-grade launch is laid out in [docs/ENTERPRISE
 | Production deployment, DNS and TLS     | [docs/deployment/dns-and-tls.md](docs/deployment/dns-and-tls.md)                                                          |
 | Public demo on one address (no domain) | [docs/deployment/demo.md](docs/deployment/demo.md)                                                                        |
 | Backups, monitoring, restore drills    | [docs/deployment/operations.md](docs/deployment/operations.md)                                                            |
+| Hindi legal wording review             | [docs/hindi-legal-review.md](docs/hindi-legal-review.md), [docs/hindi-legal-review.csv](docs/hindi-legal-review.csv)      |
 | Custom domains                         | [docs/custom-domains.md](docs/custom-domains.md)                                                                          |
 | Roadmap (built and planned)            | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/ENTERPRISE-ROADMAP.md](docs/ENTERPRISE-ROADMAP.md)                              |
 
@@ -354,7 +360,11 @@ docker compose -f docker-compose.prod.yml exec -w /app api npm run platform:boot
 
 [docs/deployment/dns-and-tls.md](docs/deployment/dns-and-tls.md) has the DNS records, the Cloudflare token, how
 custom domains get certificates, the first deploy step by step, backups and troubleshooting. The product's domain
-name is a placeholder (`lms.example.com`) until it is chosen. Not set up yet: backups and monitoring of a live
+name is a placeholder (`lms.example.com`) until it is chosen. The stack also has backup and monitoring profiles
+(`COMPOSE_PROFILES=backup,monitoring`): the monitoring profile runs Prometheus, Alertmanager and Grafana with two
+provisioned dashboards (API overview, service health). Grafana listens on `127.0.0.1` only (reach it with an SSH
+tunnel) and will not start until `GRAFANA_ADMIN_PASSWORD` is set in `.env`; see
+[docs/deployment/operations.md](docs/deployment/operations.md). Not set up yet: backups and monitoring of a live
 deployment, and infrastructure as code (see [docs/ROADMAP.md](docs/ROADMAP.md)).
 
 ---
@@ -366,6 +376,7 @@ The API describes itself: `GET /api/v1/openapi.json` (committed copy: `apps/api/
 - After changing routes or schemas: `npm run api:sync` (rewrites `apps/api/openapi.json` and the web's generated `apps/web/src/lib/api-schema.ts`). A test fails if either is stale.
 - The web app calls documented endpoints through `typedGet()` (`apps/web/src/lib/typed-api.ts`): a changed response shape or query parameter is a compile error.
 - `apps/api/test/openapi.test.ts` also proves that every route not on an explicit allow-list answers 401 without a session.
+- **Error responses** are `{ error, code?, params?, details?, requestId }`. `error` is always the English message; `code` is a stable identifier (for example `INVALID_CREDENTIALS`, `RATE_LIMITED`, `QUIZ_MAX_ATTEMPTS`) and `params` holds the values of a templated message (`{ max: 3 }`). Throw `HttpError.coded(status, code, message, params)` to add one; the web app shows `apiError.<code>` from its locale files in the person's language and falls back to `error`. Only the most common errors have codes so far.
 - **Zod 4** (upgraded from 3 to clear a high-severity advisory in CI's dependency audit, with `@asteasolutions/zod-to-openapi` 9). Two things to know when writing schemas: `apps/api/src/openapi/zod-extend.ts` must be imported before any schema is created, because Zod 4 gives each schema its methods at creation; and `.partial()` still applies `.default()` values, so an update (PATCH) schema must be built from fields without defaults or it will overwrite stored values.
 
 ---
@@ -378,6 +389,8 @@ The API describes itself: `GET /api/v1/openapi.json` (committed copy: `apps/api/
 - Passwords are hashed with bcrypt. Legacy SHA-256 / scrypt hashes are upgraded on next successful sign-in; plaintext is never accepted.
 - `POST /api/v1/auth/login` sets the session as an **httpOnly, SameSite=Lax** cookie (`Secure` in production). No token is returned to JavaScript. API clients may also send `Authorization: Bearer <jwt>`.
 - The web app proxies `/api/v1/*` to the API (`API_URL`), so the cookie is first-party. `src/middleware.ts` validates the session with the API before serving `/student`, `/teacher` and `/admin`.
+- The sign-in form's "Remember this workstation" box sends `rememberMe` to `POST /api/v1/auth/login`. Checked (the default) the cookie lasts as long as the token, so the session survives a browser restart; unchecked it is a session cookie that the browser drops when it closes. The token itself expires after `JWT_EXPIRES_IN` either way.
+- On the shared (default organisation) address a platform operator's super admin can sign in even though the account belongs to the operator organisation (`PLATFORM_OPERATOR_TENANT`); no other account is looked up outside the organisation the address belongs to.
 - After `MAX_FAILED_LOGINS` failures an account is locked for `LOCKOUT_MINUTES`. Login and token endpoints are rate limited per IP; set `TRUST_PROXY=1` when the API sits behind the Next.js proxy or a load balancer and is not directly reachable from the internet.
 - The tenant of an authenticated request always comes from the verified token. `x-tenant-id` / host are only hints used to pick the tenant at login.
 - Tenant isolation is enforced by PostgreSQL row-level security as well as by application queries; see [docs/architecture/multi_tenancy.md](docs/architecture/multi_tenancy.md).
