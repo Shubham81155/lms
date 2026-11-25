@@ -89,7 +89,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 
     // An account is only ever looked up in the organisation the request is for: the e-mail is never searched
     // across organisations, so a sign-in cannot land in, lock out, or reveal an account of another one.
-    let targetTenant = await lookupTenant(req.tenantHints);
+    const targetTenant = await lookupTenant(req.tenantHints);
     if (!targetTenant || tenantIsBlocked(targetTenant.status)) {
       await verifyPassword(password, null); // keep timing similar to the unknown-user path
       // Whether an organisation is suspended is not a secret of any account; its login page says so too.
@@ -126,7 +126,6 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
     }
 
     return await runWithTenant(activeTenant.id, async () => {
-
       if (user?.lockedUntil && user.lockedUntil > new Date()) {
         return res.status(423).json({
           error: 'Account temporarily locked due to repeated failed sign-ins. Try again later.',
