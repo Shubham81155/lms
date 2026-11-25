@@ -223,8 +223,4 @@ export const teachEn = {
   'teach.page.event.FULLSCREEN_EXIT': 'fullscreen exit',
   'teach.page.event.CAMERA_STOPPED': 'camera stopped',
   'teach.page.event.MICROPHONE_STOPPED': 'microphone stopped',
-  'teach.page.ago.now': 'just now',
-  'teach.page.ago.min': '{count} min ago',
-  'teach.page.ago.hour': '{count} h ago',
-  'teach.page.ago.day': '{count} d ago',
 } as const;

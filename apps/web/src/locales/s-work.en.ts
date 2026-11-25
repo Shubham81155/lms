@@ -10,10 +10,6 @@ export const workEn = {
   'work.student.left': 'You left {title}. Your progress is kept if you rejoin.',
 
   // Relative times
-  'work.ago.now': 'just now',
-  'work.ago.min': '{count} min ago',
-  'work.ago.hour': '{count} h ago',
-  'work.ago.day': '{count} d ago',
 
   // My assignments
   'work.assign.appeal.open': 'Appeal: waiting for a decision',

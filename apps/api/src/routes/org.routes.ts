@@ -232,6 +232,9 @@ export interface ComplianceCheck {
   name: string;
   status: CheckStatus;
   detail: string;
+  /** Which wording `detail` is, and the values in it, so a screen can show the same message in its own language. */
+  variant: string;
+  params?: Record<string, string | number>;
 }
 
 /**
@@ -269,6 +272,8 @@ router.get(
         id: 'tenant-isolation',
         name: 'Tenant data isolation (row-level security)',
         status: rlsReason ? 'FAIL' : 'PASS',
+        variant: rlsReason ? 'fail' : 'pass',
+        params: rlsReason ? { reason: rlsReason } : undefined,
         detail: rlsReason
           ? `Not enforced: ${rlsReason}.`
           : 'The API connects with a role that cannot bypass row-level security, so the database itself separates tenants.',
@@ -277,6 +282,7 @@ router.get(
         id: 'audit-append-only',
         name: 'Audit trail protection',
         status: privileges[0]?.can_modify ? 'FAIL' : 'PASS',
+        variant: privileges[0]?.can_modify ? 'fail' : 'pass',
         detail: privileges[0]?.can_modify
           ? 'The application database role can modify or delete audit rows. Revoke UPDATE and DELETE on "AuditLog".'
           : 'The application database role can add audit rows but cannot change or delete them.',
@@ -285,6 +291,8 @@ router.get(
         id: 'audit-activity',
         name: 'Audit activity',
         status: auditRecent > 0 ? 'PASS' : 'WARN',
+        variant: auditRecent > 0 ? 'active' : 'none',
+        params: auditRecent > 0 ? { count: auditRecent, since: auditOldest?.createdAt.toISOString().slice(0, 10) ?? '' } : undefined,
         detail:
           auditRecent > 0
             ? `${auditRecent} event(s) in the last 30 days; the trail starts ${auditOldest?.createdAt.toISOString().slice(0, 10)}.`
@@ -294,18 +302,23 @@ router.get(
         id: 'field-encryption',
         name: 'Field-level encryption',
         status: 'PASS',
+        variant: 'pass',
+        params: { bytes: config.PII_ENCRYPTION_KEY.length / 2 },
         detail: `AES-256-GCM key configured (${config.PII_ENCRYPTION_KEY.length / 2}-byte); sensitive fields and SSO/MFA secrets are encrypted at rest.`,
       },
       {
         id: 'admin-mfa',
         name: 'Administrator two-factor authentication',
         status: admins.length === 0 || withMfa === admins.length ? 'PASS' : withMfa === 0 ? 'FAIL' : 'WARN',
+        variant: 'count',
+        params: { withMfa, total: admins.length },
         detail: `${withMfa} of ${admins.length} active administrator(s) have two-factor authentication enabled.`,
       },
       {
         id: 'sso',
         name: 'Single sign-on',
         status: 'INFO',
+        variant: sso?.enabled && saml?.enabled ? 'both' : sso?.enabled ? 'oidc' : saml?.enabled ? 'saml' : 'none',
         detail:
           sso?.enabled || saml?.enabled
             ? `Enabled: ${[sso?.enabled && 'OpenID Connect', saml?.enabled && 'SAML 2.0'].filter(Boolean).join(' and ')}.`
@@ -315,12 +328,15 @@ router.get(
         id: 'provisioning',
         name: 'Directory provisioning (SCIM)',
         status: 'INFO',
+        variant: scim > 0 ? 'active' : 'none',
+        params: scim > 0 ? { count: scim } : undefined,
         detail: scim > 0 ? `${scim} active token(s).` : 'No active SCIM tokens.',
       },
       {
         id: 'outbound-email',
         name: 'Outbound e-mail',
         status: mailMode() === 'discarded' ? 'FAIL' : mailMode() === 'console' ? 'WARN' : 'PASS',
+        variant: mailMode() === 'discarded' ? 'discarded' : mailMode() === 'console' ? 'console' : 'sent',
         detail:
           mailMode() === 'discarded'
             ? 'No mail transport is configured (set SMTP_URL), so invitations, password resets and verification e-mails are not delivered.'
@@ -332,6 +348,8 @@ router.get(
         id: 'email-verification',
         name: 'Verified e-mail addresses',
         status: unverified === 0 ? 'PASS' : 'WARN',
+        variant: unverified === 0 ? 'all' : 'some',
+        params: unverified === 0 ? undefined : { count: unverified },
         detail:
           unverified === 0
             ? 'Every active account has a verified address.'
@@ -341,6 +359,7 @@ router.get(
         id: 'data-subject-requests',
         name: 'Data subject requests',
         status: 'INFO',
+        variant: 'info',
         detail:
           'A full tenant export is available under Plan, Webhooks & Usage. People can export their own data, opt out of directory information and erase their account through the API (/api/v1/privacy); administrators can do the same on request. There is no request queue or retention scheduler yet.',
       },

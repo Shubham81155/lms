@@ -227,8 +227,4 @@ export const teachHi: Record<keyof typeof teachEn, string> = {
   'teach.page.event.FULLSCREEN_EXIT': 'फ़ुलस्क्रीन से बाहर',
   'teach.page.event.CAMERA_STOPPED': 'कैमरा बंद हुआ',
   'teach.page.event.MICROPHONE_STOPPED': 'माइक्रोफ़ोन बंद हुआ',
-  'teach.page.ago.now': 'अभी-अभी',
-  'teach.page.ago.min': '{count} मिनट पहले',
-  'teach.page.ago.hour': '{count} घंटे पहले',
-  'teach.page.ago.day': '{count} दिन पहले',
 };

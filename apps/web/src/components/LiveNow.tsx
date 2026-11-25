@@ -7,18 +7,10 @@ import { useAction, useApiData } from '@/hooks/useApiData';
 import { Banner } from '@/components/admin/IdentityPanels';
 import { LiveRoom, type JoinInfo } from '@/components/LiveRoom';
 import { LiveSessionView } from '@/lib/live';
-import { useT, type Translator } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
+import { aroundNowText } from '@/lib/relativeTime';
 
 const POLL_MS = 30_000;
-
-/** Same rounding as lib/live startsIn, in the viewer's language. */
-function relative(t: Translator, scheduledAt: string, now: number = Date.now()): string {
-  const ms = new Date(scheduledAt).getTime() - now;
-  const min = Math.round(Math.abs(ms) / 60_000);
-  if (min < 1) return t('community.live.rel.now');
-  const [unit, n] = min < 60 ? ['Min', min] : min < 48 * 60 ? ['Hours', Math.round(min / 60)] : ['Days', Math.round(min / 1440)];
-  return t(`community.live.rel.${ms > 0 ? 'in' : 'ago'}${unit}` as 'community.live.rel.inMin', { count: t.number(n as number) });
-}
 
 /**
  * Live classes in the signed-in person's own courses: what is on air now (with a Join button) and
@@ -87,7 +79,7 @@ export const LiveNow: React.FC = () => {
                   {s.title} <span className="text-ink-subtle">· {s.course?.code}</span>
                 </span>
                 <span className="text-accent">
-                  {relative(t, s.scheduledAt)} ·{' '}
+                  {aroundNowText(t, s.scheduledAt)} ·{' '}
                   {t.date(s.scheduledAt, {
                     weekday: 'short',
                     hour: 'numeric',

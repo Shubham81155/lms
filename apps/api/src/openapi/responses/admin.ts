@@ -431,7 +431,16 @@ export const CampusTreeItem = z.object({
 });
 
 export const ComplianceReport = z.object({
-  checks: z.array(z.object({ id: z.string(), name: z.string(), status: z.enum(['PASS', 'WARN', 'FAIL', 'INFO']), detail: z.string() })),
+  checks: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      status: z.enum(['PASS', 'WARN', 'FAIL', 'INFO']),
+      detail: z.string(),
+      variant: z.string(),
+      params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+    })
+  ),
   declarations: z.object({ ferpa: z.boolean(), coppa: z.boolean(), dataRegion: z.string().nullable() }),
   note: z.string(),
 });

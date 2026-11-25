@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Brain, FileCheck, Megaphone, Sparkles } from 'lucide-react';
-import { relativeTime } from '@/components/CourseAnnouncements';
+import { timeAgoText } from '@/lib/relativeTime';
 import { useT } from '@/lib/i18n';
 import type { AnnouncementItem, TodoItem } from './types';
 
@@ -107,7 +107,7 @@ export const StudentTodoSidebar: React.FC<{
             >
               <div className="flex items-center justify-between gap-2 text-[10px] text-ink-subtle">
                 <span className="font-bold">{a.course.code}</span>
-                <span>{relativeTime(t, a.createdAt)}</span>
+                <span>{timeAgoText(t, a.createdAt)}</span>
               </div>
               <div className="text-xs font-bold text-ink">{a.title}</div>
               <p className="text-[11px] text-ink-muted line-clamp-2">{a.body}</p>

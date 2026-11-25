@@ -5220,6 +5220,10 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "PASS" | "WARN" | "FAIL" | "INFO";
                                 detail: string;
+                                variant: string;
+                                params?: {
+                                    [key: string]: string | number;
+                                };
                             }[];
                             declarations: {
                                 ferpa: boolean;

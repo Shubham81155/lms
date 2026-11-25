@@ -6,6 +6,7 @@ import { X, Calendar as CalendarIcon, Clock, Video, FileCheck, AlertTriangle, Do
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { useT, type Translator } from '@/lib/i18n';
 import { activateOnKey } from '@/lib/a11y';
+import { countdownText } from '@/lib/relativeTime';
 
 export interface CalendarEvent {
   id: string;
@@ -34,15 +35,6 @@ const TYPE_BY_CATEGORY: Record<ServerEvent['category'], CalendarEvent['type']> =
  * Formats a stored event in its own time zone, so an exam shows the time the organiser meant. Due dates
  * have no organiser zone and show in the viewer's.
  */
-function countdownText(t: Translator, startsAt: string, now: number = Date.now()): string {
-  const ms = new Date(startsAt).getTime() - now;
-  if (ms <= 0) return t('community.calendar.past');
-  const h = Math.floor(ms / 3_600_000);
-  if (h < 1) return t('community.calendar.inMin', { count: t.number(Math.max(1, Math.floor(ms / 60_000))) });
-  if (h < 48) return t('community.calendar.inHours', { count: t.number(h) });
-  return t('community.calendar.inDays', { count: t.number(Math.floor(h / 24)) });
-}
-
 function toView(e: ServerEvent, t: Translator): CalendarEvent {
   const tz = e.source === 'EVENT' ? e.timezone || 'UTC' : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const fmt = (opts: Intl.DateTimeFormatOptions, d: string) => {

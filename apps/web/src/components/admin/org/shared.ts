@@ -39,6 +39,8 @@ export interface ComplianceCheck {
   name: string;
   status: 'PASS' | 'WARN' | 'FAIL' | 'INFO';
   detail: string;
+  variant: string;
+  params?: Record<string, string | number>;
 }
 
 export interface Compliance {

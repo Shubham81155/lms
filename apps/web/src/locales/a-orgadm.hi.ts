@@ -79,6 +79,45 @@ export const orgadmHi: Record<keyof typeof orgadmEn, string> = {
   'orgadm.compliance.coppa': 'COPPA (13 वर्ष से कम आयु के बच्चे)',
   'orgadm.compliance.region': 'डेटा क्षेत्र:',
   'orgadm.compliance.regionNotSet': 'निर्धारित नहीं',
+  'orgadm.compliance.note':
+    'इस परिनियोजन के ये मापे गए तथ्य हैं। FERPA, COPPA और SOC 2 अनुपालन संगठनात्मक होते हैं; नीचे के स्विच केवल वही दर्ज करते हैं जो आपकी संस्था घोषित करती है।',
+  'orgadm.compliance.check.tenant-isolation.name': 'संस्था डेटा पृथक्करण (पंक्ति-स्तरीय सुरक्षा)',
+  'orgadm.compliance.check.tenant-isolation.detail.pass':
+    'API ऐसी भूमिका से जुड़ता है जो पंक्ति-स्तरीय सुरक्षा को दरकिनार नहीं कर सकती, इसलिए डेटाबेस स्वयं संस्थाओं को अलग रखता है।',
+  'orgadm.compliance.check.tenant-isolation.detail.fail': 'लागू नहीं है: {reason}।',
+  'orgadm.compliance.check.audit-append-only.name': 'ऑडिट ट्रेल की सुरक्षा',
+  'orgadm.compliance.check.audit-append-only.detail.pass':
+    'एप्लिकेशन की डेटाबेस भूमिका ऑडिट पंक्तियाँ जोड़ सकती है, पर उन्हें बदल या हटा नहीं सकती।',
+  'orgadm.compliance.check.audit-append-only.detail.fail':
+    'एप्लिकेशन की डेटाबेस भूमिका ऑडिट पंक्तियाँ बदल या हटा सकती है। "AuditLog" पर UPDATE और DELETE की अनुमति वापस लें।',
+  'orgadm.compliance.check.audit-activity.name': 'ऑडिट गतिविधि',
+  'orgadm.compliance.check.audit-activity.detail.active': 'पिछले 30 दिनों में {count} घटनाएँ; ट्रेल {since} से शुरू होता है।',
+  'orgadm.compliance.check.audit-activity.detail.none': 'पिछले 30 दिनों में कोई ऑडिट घटना नहीं।',
+  'orgadm.compliance.check.field-encryption.name': 'फ़ील्ड-स्तरीय एन्क्रिप्शन',
+  'orgadm.compliance.check.field-encryption.detail.pass':
+    'AES-256-GCM कुंजी कॉन्फ़िगर है ({bytes} बाइट); संवेदनशील फ़ील्ड और SSO/MFA रहस्य संग्रहण में एन्क्रिप्टेड हैं।',
+  'orgadm.compliance.check.admin-mfa.name': 'प्रशासकों का द्वि-चरणीय प्रमाणीकरण',
+  'orgadm.compliance.check.admin-mfa.detail.count': '{total} सक्रिय प्रशासकों में से {withMfa} के लिए द्वि-चरणीय प्रमाणीकरण चालू है।',
+  'orgadm.compliance.check.sso.name': 'सिंगल साइन-ऑन',
+  'orgadm.compliance.check.sso.detail.oidc': 'चालू: OpenID Connect।',
+  'orgadm.compliance.check.sso.detail.saml': 'चालू: SAML 2.0।',
+  'orgadm.compliance.check.sso.detail.both': 'चालू: OpenID Connect और SAML 2.0।',
+  'orgadm.compliance.check.sso.detail.none': 'कॉन्फ़िगर नहीं है; सभी पासवर्ड से साइन इन करते हैं।',
+  'orgadm.compliance.check.provisioning.name': 'डायरेक्टरी प्रोविज़निंग (SCIM)',
+  'orgadm.compliance.check.provisioning.detail.active': '{count} सक्रिय टोकन।',
+  'orgadm.compliance.check.provisioning.detail.none': 'कोई सक्रिय SCIM टोकन नहीं।',
+  'orgadm.compliance.check.outbound-email.name': 'बाहर जाने वाला ई-मेल',
+  'orgadm.compliance.check.outbound-email.detail.discarded':
+    'कोई मेल ट्रांसपोर्ट कॉन्फ़िगर नहीं है (SMTP_URL सेट करें), इसलिए आमंत्रण, पासवर्ड रीसेट और सत्यापन ई-मेल भेजे नहीं जाते।',
+  'orgadm.compliance.check.outbound-email.detail.console':
+    'डेवलपमेंट मोड: संदेश सर्वर लॉग में छपते हैं, भेजे नहीं जाते। असली ई-मेल भेजने के लिए SMTP_URL सेट करें।',
+  'orgadm.compliance.check.outbound-email.detail.sent': 'संदेश कॉन्फ़िगर किए गए मेल ट्रांसपोर्ट से भेजे जाते हैं।',
+  'orgadm.compliance.check.email-verification.name': 'सत्यापित ई-मेल पते',
+  'orgadm.compliance.check.email-verification.detail.all': 'हर सक्रिय खाते का पता सत्यापित है।',
+  'orgadm.compliance.check.email-verification.detail.some': '{count} सक्रिय खातों ने अपना ई-मेल पता सत्यापित नहीं किया है।',
+  'orgadm.compliance.check.data-subject-requests.name': 'डेटा विषय अनुरोध',
+  'orgadm.compliance.check.data-subject-requests.detail.info':
+    'पूरी संस्था का निर्यात "योजना, वेबहुक और उपयोग" के अंतर्गत उपलब्ध है। लोग API (/api/v1/privacy) से अपना डेटा निर्यात कर सकते हैं, डायरेक्टरी जानकारी से बाहर हो सकते हैं और अपना खाता मिटा सकते हैं; प्रशासक अनुरोध पर यही कर सकते हैं। अभी कोई अनुरोध कतार या प्रतिधारण शेड्यूलर नहीं है।',
   'orgadm.features.title': 'आपके प्लान में शामिल',
   'orgadm.features.intro': 'अपना प्लान बदलने के लिए अपने प्लेटफ़ॉर्म प्रदाता से संपर्क करें।',
   'orgadm.features.included': 'शामिल',

@@ -36,7 +36,7 @@ export const CompliancePanel: React.FC = () => {
         <h3 id="comp-h" className="font-bold text-base text-ink">
           {t('orgadm.compliance.title')}
         </h3>
-        <p className="text-xs text-ink-muted">{d?.note ?? t('orgadm.compliance.noteDefault')}</p>
+        <p className="text-xs text-ink-muted">{d ? t.dyn('orgadm.compliance.note', d.note) : t('orgadm.compliance.noteDefault')}</p>
       </div>
       {(error || actionError) && <Banner kind="error">{error || actionError}</Banner>}
       {isLoading && <p className="text-xs text-ink-subtle">{t('orgadm.compliance.checking')}</p>}
@@ -58,13 +58,15 @@ export const CompliancePanel: React.FC = () => {
               return (
                 <li key={c.id} className={cardClasses({ className: 'space-y-2' })}>
                   <div className="flex items-center justify-between gap-2">
-                    <strong className="text-sm text-ink">{c.name}</strong>
+                    <strong className="text-sm text-ink">{t.dyn(`orgadm.compliance.check.${c.id}.name`, c.name)}</strong>
                     <Badge tone={tone} size="sm">
                       <Icon className="h-3 w-3" aria-hidden="true" />
                       {label}
                     </Badge>
                   </div>
-                  <p className="text-xs text-ink-muted">{c.detail}</p>
+                  <p className="text-xs text-ink-muted">
+                    {t.dyn(`orgadm.compliance.check.${c.id}.detail.${c.variant}`, c.detail, c.params)}
+                  </p>
                 </li>
               );
             })}

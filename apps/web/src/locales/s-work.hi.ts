@@ -10,11 +10,6 @@ export const workHi: Record<keyof typeof workEn, string> = {
   'work.student.courseFallback': 'पाठ्यक्रम',
   'work.student.left': 'आपने {title} छोड़ दिया। दोबारा जुड़ने पर आपकी प्रगति सुरक्षित रहेगी।',
 
-  'work.ago.now': 'अभी-अभी',
-  'work.ago.min': '{count} मिनट पहले',
-  'work.ago.hour': '{count} घंटे पहले',
-  'work.ago.day': '{count} दिन पहले',
-
   'work.assign.appeal.open': 'अपील: निर्णय की प्रतीक्षा है',
   'work.assign.appeal.upheld': 'अपील: स्वीकार की गई, आपका ग्रेड बदल दिया गया',
   'work.assign.appeal.denied': 'अपील: स्वीकार नहीं की गई',

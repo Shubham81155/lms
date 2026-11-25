@@ -77,6 +77,45 @@ export const orgadmEn = {
   'orgadm.compliance.coppa': 'COPPA (children under 13)',
   'orgadm.compliance.region': 'Data region:',
   'orgadm.compliance.regionNotSet': 'not set',
+  'orgadm.compliance.note':
+    'These are measured facts about this deployment. FERPA, COPPA and SOC 2 compliance are organisational; the switches below only record what your institution declares.',
+  'orgadm.compliance.check.tenant-isolation.name': 'Tenant data isolation (row-level security)',
+  'orgadm.compliance.check.tenant-isolation.detail.pass':
+    'The API connects with a role that cannot bypass row-level security, so the database itself separates tenants.',
+  'orgadm.compliance.check.tenant-isolation.detail.fail': 'Not enforced: {reason}.',
+  'orgadm.compliance.check.audit-append-only.name': 'Audit trail protection',
+  'orgadm.compliance.check.audit-append-only.detail.pass':
+    'The application database role can add audit rows but cannot change or delete them.',
+  'orgadm.compliance.check.audit-append-only.detail.fail':
+    'The application database role can modify or delete audit rows. Revoke UPDATE and DELETE on "AuditLog".',
+  'orgadm.compliance.check.audit-activity.name': 'Audit activity',
+  'orgadm.compliance.check.audit-activity.detail.active': '{count} event(s) in the last 30 days; the trail starts {since}.',
+  'orgadm.compliance.check.audit-activity.detail.none': 'No audit events in the last 30 days.',
+  'orgadm.compliance.check.field-encryption.name': 'Field-level encryption',
+  'orgadm.compliance.check.field-encryption.detail.pass':
+    'AES-256-GCM key configured ({bytes}-byte); sensitive fields and SSO/MFA secrets are encrypted at rest.',
+  'orgadm.compliance.check.admin-mfa.name': 'Administrator two-factor authentication',
+  'orgadm.compliance.check.admin-mfa.detail.count': '{withMfa} of {total} active administrator(s) have two-factor authentication enabled.',
+  'orgadm.compliance.check.sso.name': 'Single sign-on',
+  'orgadm.compliance.check.sso.detail.oidc': 'Enabled: OpenID Connect.',
+  'orgadm.compliance.check.sso.detail.saml': 'Enabled: SAML 2.0.',
+  'orgadm.compliance.check.sso.detail.both': 'Enabled: OpenID Connect and SAML 2.0.',
+  'orgadm.compliance.check.sso.detail.none': 'Not configured; everyone signs in with a password.',
+  'orgadm.compliance.check.provisioning.name': 'Directory provisioning (SCIM)',
+  'orgadm.compliance.check.provisioning.detail.active': '{count} active token(s).',
+  'orgadm.compliance.check.provisioning.detail.none': 'No active SCIM tokens.',
+  'orgadm.compliance.check.outbound-email.name': 'Outbound e-mail',
+  'orgadm.compliance.check.outbound-email.detail.discarded':
+    'No mail transport is configured (set SMTP_URL), so invitations, password resets and verification e-mails are not delivered.',
+  'orgadm.compliance.check.outbound-email.detail.console':
+    'Development mode: messages are printed to the server log and not delivered. Set SMTP_URL to send real e-mail.',
+  'orgadm.compliance.check.outbound-email.detail.sent': 'Messages are sent through the configured mail transport.',
+  'orgadm.compliance.check.email-verification.name': 'Verified e-mail addresses',
+  'orgadm.compliance.check.email-verification.detail.all': 'Every active account has a verified address.',
+  'orgadm.compliance.check.email-verification.detail.some': '{count} active account(s) have not verified their e-mail address.',
+  'orgadm.compliance.check.data-subject-requests.name': 'Data subject requests',
+  'orgadm.compliance.check.data-subject-requests.detail.info':
+    'A full tenant export is available under Plan, Webhooks & Usage. People can export their own data, opt out of directory information and erase their account through the API (/api/v1/privacy); administrators can do the same on request. There is no request queue or retention scheduler yet.',
   'orgadm.features.title': 'Included in your plan',
   'orgadm.features.intro': 'To change your plan, contact your platform provider.',
   'orgadm.features.included': 'Included',

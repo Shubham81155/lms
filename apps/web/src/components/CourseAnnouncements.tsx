@@ -6,16 +6,8 @@ import { api } from '@/lib/api';
 import { useAction, useApiData } from '@/hooks/useApiData';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { Banner } from '@/components/admin/IdentityPanels';
-import { useT, type Translator } from '@/lib/i18n';
-
-/** "just now", "5 min ago"... in the chosen language (same steps as the notification bell). */
-export function relativeTime(t: Translator, iso: string, now: number = Date.now()): string {
-  const s = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 1000));
-  if (s < 60) return t('work.ago.now');
-  if (s < 3600) return t('work.ago.min', { count: t.number(Math.floor(s / 60)) });
-  if (s < 86_400) return t('work.ago.hour', { count: t.number(Math.floor(s / 3600)) });
-  return t('work.ago.day', { count: t.number(Math.floor(s / 86_400)) });
-}
+import { useT } from '@/lib/i18n';
+import { timeAgoText } from '@/lib/relativeTime';
 
 interface Announcement {
   id: string;
@@ -155,7 +147,7 @@ export const CourseAnnouncements: React.FC<{ courseId: string; courseLabel?: str
                     {a.pinned && <Pin className="h-3.5 w-3.5 text-brand-fg" aria-label={t('work.ann.pinned')} />}
                     {a.title}
                   </h4>
-                  <span className="shrink-0 text-[10px] text-ink-subtle">{relativeTime(t, a.createdAt)}</span>
+                  <span className="shrink-0 text-[10px] text-ink-subtle">{timeAgoText(t, a.createdAt)}</span>
                 </div>
                 <p className="text-xs text-ink whitespace-pre-line leading-relaxed">{a.body}</p>
                 <div className="flex items-center justify-between text-[11px] text-ink-muted">

@@ -9,9 +9,10 @@ import { useStaffCourses } from '@/hooks/useStaffCourses';
 import { Banner } from '@/components/admin/IdentityPanels';
 import { LiveRoom, type JoinInfo } from '@/components/LiveRoom';
 import { tProblem } from '@/components/assessments/ui';
-import { fromLocalInput, LiveSessionView, scheduleProblem, startsIn, startsInParts, toLocalInput } from '@/lib/live';
+import { fromLocalInput, LiveSessionView, scheduleProblem, toLocalInput } from '@/lib/live';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
-import { useT, type Translator } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
+import { aroundNowText } from '@/lib/relativeTime';
 
 interface AttendanceRow {
   userId: string;
@@ -38,12 +39,6 @@ const STATUS: Record<string, string> = {
   LIVE: 'bg-danger/10 text-danger border-danger/30',
   ENDED: 'bg-raised text-ink border-line',
 };
-
-/** startsIn() from lib/live, in the viewer's language. */
-function relativeStart(t: Translator, scheduledAt: string): string {
-  const p = startsInParts(scheduledAt);
-  return t.dyn(p.key, startsIn(scheduledAt), p.count === undefined ? undefined : { count: t.number(p.count) });
-}
 
 const AttendanceTable: React.FC<{ sessionId: string }> = ({ sessionId }) => {
   const t = useT();
@@ -282,7 +277,7 @@ export const LiveClasses: React.FC<{
                         timeZone: undefined,
                       })}{' '}
                       · {t('teach.live.minutes', { count: t.number(s.durationMins) })}
-                      {s.status === 'SCHEDULED' ? ` · ${relativeStart(t, s.scheduledAt)}` : ''}
+                      {s.status === 'SCHEDULED' ? ` · ${aroundNowText(t, s.scheduledAt)}` : ''}
                       {s.attendeeCount !== undefined && s.status !== 'SCHEDULED'
                         ? ` · ${t('teach.live.joined', { count: t.number(s.attendeeCount) })}`
                         : ''}

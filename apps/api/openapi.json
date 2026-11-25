@@ -1693,13 +1693,30 @@
                               },
                               "detail": {
                                 "type": "string"
+                              },
+                              "variant": {
+                                "type": "string"
+                              },
+                              "params": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "number"
+                                    }
+                                  ]
+                                }
                               }
                             },
                             "required": [
                               "id",
                               "name",
                               "status",
-                              "detail"
+                              "detail",
+                              "variant"
                             ]
                           }
                         },

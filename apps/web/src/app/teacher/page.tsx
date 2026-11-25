@@ -24,18 +24,10 @@ import { FacultyAnalyticsModal } from '@/components/FacultyAnalyticsModal';
 import { useAuth } from '@/context/AuthContext';
 import { useApiData } from '@/hooks/useApiData';
 import { useCohortAnalytics } from '@/hooks/useAnalytics';
-import { useT, type Translator } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
+import { timeAgoText } from '@/lib/relativeTime';
 
 const PROCTOR_EVENT_FALLBACK = (type: string) => type.replace(/_/g, ' ').toLowerCase();
-
-/** Same thresholds as timeAgo() in useNotifications, with translated text. */
-function ago(t: Translator, iso: string): string {
-  const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 60) return t('teach.page.ago.now');
-  if (s < 3600) return t('teach.page.ago.min', { count: t.number(Math.floor(s / 60)) });
-  if (s < 86_400) return t('teach.page.ago.hour', { count: t.number(Math.floor(s / 3600)) });
-  return t('teach.page.ago.day', { count: t.number(Math.floor(s / 86_400)) });
-}
 
 /** Which dialog is open, and on which course. */
 type Open = { tool: CourseTool | 'builder' | 'questionbank' | 'analytics'; courseId: string | null } | null;
@@ -232,7 +224,7 @@ export default function TeacherDashboard() {
                       {t.dyn(`teach.page.event.${log.eventType}`, PROCTOR_EVENT_FALLBACK(log.eventType))} · {log.quiz}
                     </div>
                   </div>
-                  <span className="shrink-0 text-[10px] text-ink-subtle">{ago(t, log.timestamp)}</span>
+                  <span className="shrink-0 text-[10px] text-ink-subtle">{timeAgoText(t, log.timestamp)}</span>
                 </div>
               ))}
             </section>
