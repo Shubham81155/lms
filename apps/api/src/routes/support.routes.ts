@@ -179,7 +179,7 @@ const enterLimiter = rateLimit({
   limit: config.TOKEN_FLOW_RATE_LIMIT_MAX,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: { error: 'Too many requests. Try again later.' },
+  message: { error: 'Too many requests. Try again later.', code: 'RATE_LIMITED' },
 });
 
 /**
@@ -215,7 +215,7 @@ router.post(
     const tenantId = handoff.tenantId;
     const tenant = await basePrisma.tenant.findUnique({ where: { id: tenantId }, select: { status: true } });
     if (!tenant) throw new HttpError(410, INVALID_LINK);
-    if (tenantIsBlocked(tenant.status)) throw new HttpError(403, TENANT_SUSPENDED_MESSAGE);
+    if (tenantIsBlocked(tenant.status)) throw HttpError.coded(403, 'TENANT_SUSPENDED', TENANT_SUSPENDED_MESSAGE);
 
     const { pass, user } = await runInTenantTransaction(tenantId, async (tx) => {
       const pass = await tx.supportPass.findFirst({

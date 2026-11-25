@@ -79,7 +79,9 @@ export function registerQuizSubmissionsRoutes(router: Router): void {
 
       const used = await prisma.quizSubmission.count({ where: { quizId: quiz.id, userId } });
       if (used >= quiz.maxAttempts) {
-        throw new HttpError(400, `Maximum attempts (${quiz.maxAttempts}) reached for this quiz`);
+        throw HttpError.coded(400, 'QUIZ_MAX_ATTEMPTS', `Maximum attempts (${quiz.maxAttempts}) reached for this quiz`, {
+          max: quiz.maxAttempts,
+        });
       }
       if (quiz.questions.length === 0) throw new HttpError(400, 'This quiz has no questions yet');
 
@@ -137,7 +139,9 @@ export function registerQuizSubmissionsRoutes(router: Router): void {
 
     const used = await prisma.quizSubmission.count({ where: { quizId: quiz.id, userId } });
     if (!open && used >= quiz.maxAttempts) {
-      throw new HttpError(400, `Maximum attempts (${quiz.maxAttempts}) reached for this quiz`);
+      throw HttpError.coded(400, 'QUIZ_MAX_ATTEMPTS', `Maximum attempts (${quiz.maxAttempts}) reached for this quiz`, {
+        max: quiz.maxAttempts,
+      });
     }
     if (quiz.questions.length === 0) throw new HttpError(400, 'This quiz has no questions yet');
 

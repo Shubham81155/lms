@@ -46,7 +46,7 @@ async function assertSeatAvailable(tenantId: string, tx: Prisma.TransactionClien
   const [t] = await tx.$queryRaw<{ seatQuota: number | null }[]>`SELECT "seatQuota" FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
   if (t?.seatQuota == null) return;
   const used = await tx.user.count({ where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } } });
-  if (used >= t.seatQuota) throw new HttpError(409, `Seat quota of ${t.seatQuota} reached`);
+  if (used >= t.seatQuota) throw HttpError.coded(409, 'SEAT_LIMIT_REACHED', `Seat quota of ${t.seatQuota} reached`, { limit: t.seatQuota });
 }
 
 /** Creates an account in `fn` only if a seat is free, with the seat check and the insert in one transaction. */

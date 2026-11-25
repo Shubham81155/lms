@@ -52,7 +52,7 @@ const publicLimiter = rateLimit({
   limit: 60,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: { error: 'Too many requests. Try again later.' },
+  message: { error: 'Too many requests. Try again later.', code: 'RATE_LIMITED' },
 });
 
 export const consentKeyParams = z.object({ key: z.string().min(2).max(40) });

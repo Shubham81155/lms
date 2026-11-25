@@ -69,7 +69,7 @@ export function setAuthCookie(res: Response, token: string): void {
  */
 export async function startSession(res: Response, user: { id: string; role: string; email: string; tenantId: string }): Promise<void> {
   const state = await loadSession(user.id, user.tenantId, true);
-  if (tenantIsBlocked(state?.tenantStatus)) throw new HttpError(403, TENANT_SUSPENDED_MESSAGE);
+  if (tenantIsBlocked(state?.tenantStatus)) throw HttpError.coded(403, 'TENANT_SUSPENDED', TENANT_SUSPENDED_MESSAGE);
   setAuthCookie(res, generateToken({ ...user, tokenVersion: state?.tokenVersion ?? 0 }));
 }
 
@@ -134,11 +134,11 @@ async function authenticate(req: Request): Promise<AuthUser | null | 'TENANT_SUS
 /** Requires a valid token. Sets req.user and req.tenantId from it; nothing client-supplied is trusted. */
 export const authenticateJWT = (req: Request, res: Response, next: NextFunction) => {
   if (!extractToken(req)) {
-    return res.status(401).json({ error: 'Unauthorized: Authentication token is required' });
+    return res.status(401).json({ error: 'Unauthorized: Authentication token is required', code: 'UNAUTHENTICATED' });
   }
   authenticate(req).then(
     (user) => {
-      if (!user) return res.status(401).json({ error: 'Unauthorized: Invalid or expired token' });
+      if (!user) return res.status(401).json({ error: 'Unauthorized: Invalid or expired token', code: 'SESSION_INVALID' });
       // 403, not 401: the session is fine, the organisation is not. The web app shows the message.
       if (user === 'TENANT_SUSPENDED') return res.status(403).json({ error: TENANT_SUSPENDED_MESSAGE, code: 'TENANT_SUSPENDED' });
       req.user = user;
@@ -176,7 +176,7 @@ export function tenantIdOf(req: Request): string {
 export function requireRole(...roles: UserRole[]) {
   const middleware = (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {
-      return res.status(401).json({ error: 'Unauthorized: Authentication required' });
+      return res.status(401).json({ error: 'Unauthorized: Authentication required', code: 'UNAUTHENTICATED' });
     }
 
     if (!roles.includes(req.user.role)) {

@@ -51,7 +51,7 @@ const limiter = (name: string, limit: number, message: string) =>
     limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    message: { error: message },
+    message: { error: message, code: 'RATE_LIMITED' },
   });
 
 const loginLimiter = limiter('login', config.LOGIN_RATE_LIMIT_MAX, 'Too many login attempts. Try again later.');
@@ -85,7 +85,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
     }
 
     const { email, password, mfaCode } = parseResult.data;
-    const invalid = () => res.status(401).json({ error: 'Invalid email or password' });
+    const invalid = () => res.status(401).json({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' });
 
     // An account is only ever looked up in the organisation the request is for: the e-mail is never searched
     // across organisations, so a sign-in cannot land in, lock out, or reveal an account of another one.
@@ -177,7 +177,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
       if (user.mfaEnabled) {
         if (!mfaCode) {
           // Password was right; ask for the second factor without creating a session.
-          return res.status(401).json({ error: 'Two-factor code required', mfaRequired: true });
+          return res.status(401).json({ error: 'Two-factor code required', code: 'MFA_REQUIRED', mfaRequired: true });
         }
         if (!(await verifySecondFactor(user, mfaCode))) {
           const { failedLoginCount } = await prisma.user.update({
@@ -201,7 +201,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
             userAgent: req.headers['user-agent'],
             diffJson: { reason: 'MFA_CODE_INVALID' },
           });
-          return res.status(401).json({ error: 'Invalid two-factor code', mfaRequired: true });
+          return res.status(401).json({ error: 'Invalid two-factor code', code: 'MFA_INVALID', mfaRequired: true });
         }
       }
 
@@ -294,7 +294,7 @@ router.get('/me', authenticateJWT, async (req: Request, res: Response) => {
 
     if (!user || user.status !== 'ACTIVE') {
       clearAuthCookie(res);
-      return res.status(401).json({ error: 'Session is no longer valid' });
+      return res.status(401).json({ error: 'Session is no longer valid', code: 'SESSION_INVALID' });
     }
 
     return res.status(200).json({ user: { ...user, platformOperator: isPlatformOperator(user.role, user.tenant?.slug) } });
@@ -322,7 +322,7 @@ router.post('/change-password', authenticateJWT, tokenFlowLimiter, async (req: R
       select: { id: true, email: true, passwordHash: true, status: true },
     });
     if (!user || user.status !== 'ACTIVE') {
-      return res.status(401).json({ error: 'Session is no longer valid' });
+      return res.status(401).json({ error: 'Session is no longer valid', code: 'SESSION_INVALID' });
     }
 
     if (!user.passwordHash) return res.status(409).json({ error: PASSWORDLESS_MESSAGE });
@@ -440,7 +440,7 @@ router.post('/reset-password', tokenFlowLimiter, async (req: Request, res: Respo
     });
 
     if (!record || record.usedAt || record.expiresAt < new Date()) {
-      return res.status(400).json({ error: 'This reset link is invalid or has expired' });
+      return res.status(400).json({ error: 'This reset link is invalid or has expired', code: 'RESET_LINK_INVALID' });
     }
 
     const passwordHash = await hashPassword(parsed.data.password);
@@ -475,7 +475,7 @@ router.post('/reset-password', tokenFlowLimiter, async (req: Request, res: Respo
 
     invalidateSessionCache(record.userId);
     if (!changed) {
-      return res.status(400).json({ error: 'This reset link is invalid or has expired' });
+      return res.status(400).json({ error: 'This reset link is invalid or has expired', code: 'RESET_LINK_INVALID' });
     }
 
     await runWithTenant(record.tenantId, () =>

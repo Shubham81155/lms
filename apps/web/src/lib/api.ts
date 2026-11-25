@@ -3,12 +3,17 @@ export type ApiErrorDetails = Record<string, unknown>;
 export class ApiError extends Error {
   status: number;
   details?: ApiErrorDetails;
+  /** Stable machine-readable code (e.g. QUIZ_MAX_ATTEMPTS); the UI translates it, `message` stays English. */
+  code?: string;
+  params?: Record<string, string | number>;
 
-  constructor(message: string, status: number, details?: ApiErrorDetails) {
+  constructor(message: string, status: number, details?: ApiErrorDetails, code?: string, params?: Record<string, string | number>) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.details = details;
+    this.code = code;
+    this.params = params;
   }
 }
 
@@ -61,15 +66,23 @@ export async function apiClient<T>(path: string, options: RequestOptions = {}): 
   if (!response.ok) {
     let errorMessage = `HTTP error ${response.status}: ${response.statusText}`;
     let errorDetails: ApiErrorDetails | undefined;
+    let errorCode: string | undefined;
+    let errorParams: Record<string, string | number> | undefined;
 
     try {
       const errorJson = (await response.json()) as {
         error?: string;
         message?: string;
         details?: unknown;
+        code?: unknown;
+        params?: unknown;
       } | null;
       if (errorJson) {
         errorMessage = errorJson.error || errorJson.message || errorMessage;
+        if (typeof errorJson.code === 'string') errorCode = errorJson.code;
+        if (typeof errorJson.params === 'object' && errorJson.params !== null && !Array.isArray(errorJson.params)) {
+          errorParams = errorJson.params as Record<string, string | number>;
+        }
         const raw = errorJson.details ?? errorJson;
         if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
           errorDetails = raw as ApiErrorDetails;
@@ -86,7 +99,7 @@ export async function apiClient<T>(path: string, options: RequestOptions = {}): 
       }
     }
 
-    throw new ApiError(errorMessage, response.status, errorDetails);
+    throw new ApiError(errorMessage, response.status, errorDetails, errorCode, errorParams);
   }
 
   // Handle empty 204 No Content

@@ -142,7 +142,7 @@ export async function requestGuardianConsent(
   const today = await prisma.guardianConsentRequest.count({
     where: { tenantId, userId, createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
   });
-  if (today >= GUARDIAN_REQUESTS_PER_DAY) throw new HttpError(429, 'Too many requests today; try again tomorrow');
+  if (today >= GUARDIAN_REQUESTS_PER_DAY) throw HttpError.coded(429, 'RATE_LIMITED', 'Too many requests today; try again tomorrow');
   if (!mailDelivers()) throw new HttpError(503, 'This platform cannot send e-mail, so a guardian cannot be asked');
 
   const { token, tokenHash } = generateOneTimeToken();

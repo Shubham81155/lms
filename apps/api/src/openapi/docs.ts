@@ -62,7 +62,12 @@ import { DPDP_DOCS } from './responses/dpdp';
  */
 
 export const ErrorResponse = z.object({
+  /** English message, always present and stable. */
   error: z.string(),
+  /** Stable machine-readable code (e.g. INVALID_CREDENTIALS, VALIDATION_FAILED, RATE_LIMITED) for clients to translate; absent on uncoded errors. */
+  code: z.string().optional(),
+  /** Values interpolated into `error` (e.g. { max: 3 }), for translating templated messages. */
+  params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
   details: z.unknown().optional(),
   requestId: z.string().optional(),
 });

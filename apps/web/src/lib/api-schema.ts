@@ -4399,6 +4399,10 @@ export interface components {
     schemas: {
         ErrorResponse: {
             error: string;
+            code?: string;
+            params?: {
+                [key: string]: string | number;
+            };
             details?: unknown;
             requestId?: string;
         };

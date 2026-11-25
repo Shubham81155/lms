@@ -95,7 +95,8 @@ export async function requireCourseAccess(req: Request, courseId: string): Promi
 /** Course content (lessons, quizzes, assignments): staff, auditors, or enrolled learners. */
 export async function requireContentAccess(req: Request, courseId: string): Promise<CourseAccess> {
   const access = await requireCourseAccess(req, courseId);
-  if (!access.canAccessContent) throw new HttpError(403, 'Forbidden: enrol in this course to access its content');
+  if (!access.canAccessContent)
+    throw HttpError.coded(403, 'FORBIDDEN_NOT_ENROLLED', 'Forbidden: enrol in this course to access its content');
   return access;
 }
 

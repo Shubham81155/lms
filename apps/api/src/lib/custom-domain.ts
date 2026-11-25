@@ -50,7 +50,7 @@ export const domainCheckLimiter = rateLimit({
   passOnStoreError: true,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: { error: 'Too many domain checks. DNS changes take a while to appear; try again in a few minutes.' },
+  message: { error: 'Too many domain checks. DNS changes take a while to appear; try again in a few minutes.', code: 'RATE_LIMITED' },
 });
 
 /** The lookups verification needs; replaceable in tests (setDnsResolver). */

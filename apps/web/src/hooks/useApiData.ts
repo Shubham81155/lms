@@ -2,8 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { useT, type Translator } from '@/lib/i18n';
 
-export const errorMessage = (e: unknown, fallback = 'Something went wrong. Please try again.') => {
+/** With a translator, an ApiError that has a `code` is shown in the visitor's language (English message when no key). */
+export const errorMessage = (e: unknown, fallback = 'Something went wrong. Please try again.', t?: Translator) => {
+  if (e instanceof ApiError && e.code && t) return t.dyn(`apiError.${e.code}`, e.message, e.params);
   if (e instanceof ApiError || e instanceof Error) return e.message;
   if (typeof e === 'object' && e !== null && 'message' in e && typeof (e as { message: unknown }).message === 'string') {
     return (e as { message: string }).message || fallback;
@@ -97,6 +100,9 @@ export function useApiData<T>(path: string | null, params?: Record<string, strin
     return !(cached && Date.now() - cached.storedAt <= CACHE_TTL_MS);
   });
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
+  const tRef = useRef(t);
+  tRef.current = t;
   const alive = useRef(true);
   const activeKeyRef = useRef<string | null>(cacheKey);
   activeKeyRef.current = cacheKey;
@@ -141,7 +147,7 @@ export function useApiData<T>(path: string | null, params?: Record<string, strin
       } catch (e) {
         if (alive.current && activeKeyRef.current === cacheKey) {
           setData(null);
-          setError(errorMessage(e, 'Could not load this section.'));
+          setError(errorMessage(e, 'Could not load this section.', tRef.current));
         }
       } finally {
         if (alive.current && activeKeyRef.current === cacheKey) setIsLoading(false);
@@ -161,6 +167,9 @@ export function useApiData<T>(path: string | null, params?: Record<string, strin
 
 /** Wraps a mutation with busy/error state so panels do not each re-implement it. */
 export function useAction() {
+  const t = useT();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -172,7 +181,7 @@ export function useAction() {
       invalidateApiCache();
       return result;
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorMessage(e, undefined, tRef.current));
       return undefined;
     } finally {
       setBusy(false);

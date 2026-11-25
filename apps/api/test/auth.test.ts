@@ -263,6 +263,7 @@ describe('POST /auth/login', () => {
     const res = await login({ email: 'a@x.edu', password: 'wrong-password' });
     expect(res.status).toBe(401);
     expect(res.headers['set-cookie']).toBeUndefined();
+    expect(res.body).toMatchObject({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' });
     expect(fake.user.update.mock.calls[0][0].data).toEqual({ failedLoginCount: { increment: 1 } });
   });
 
@@ -308,7 +309,7 @@ describe('POST /auth/login', () => {
     const elsewhere = await login({ email: 'a@x.edu', password: PASSWORD });
     expect(elsewhere.status).toBe(401);
     expect(elsewhere.body).toEqual(unknown.body);
-    expect(elsewhere.body).toEqual({ error: 'Invalid email or password' });
+    expect(elsewhere.body).toEqual({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' });
     expect(elsewhere.headers['set-cookie']).toBeUndefined();
     for (const [args] of fake.user.findFirst.mock.calls) expect(args.where.tenantId).toBeDefined();
   });

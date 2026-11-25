@@ -40,7 +40,7 @@ const perUserLimit = rateLimit({
   passOnStoreError: true,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: { error: 'You have reached the hourly limit for AI requests. Try again later.' },
+  message: { error: 'You have reached the hourly limit for AI requests. Try again later.', code: 'AI_HOURLY_LIMIT' },
 });
 
 type OffReason = 'NOT_ON_PLAN' | 'TURNED_OFF' | 'NOT_CONFIGURED';

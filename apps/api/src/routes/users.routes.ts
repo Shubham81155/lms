@@ -477,7 +477,7 @@ router.patch(
 
     if (input.role !== undefined || input.status !== undefined) {
       if (!isAdmin) throw new HttpError(403, 'Only administrators can modify user roles and status');
-      if (isSelf) throw new HttpError(403, 'You cannot change your own role or status');
+      if (isSelf) throw HttpError.coded(403, 'CANNOT_CHANGE_OWN_ROLE', 'You cannot change your own role or status');
 
       const touchesSuperAdmin = existing.role === 'SUPER_ADMIN' || input.role === 'SUPER_ADMIN';
       if (touchesSuperAdmin && actor.role !== 'SUPER_ADMIN') {

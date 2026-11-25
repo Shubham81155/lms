@@ -41,7 +41,7 @@ const limiter = (name: string, windowMs: number, limit: number) =>
     limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    message: { error: 'Too many requests. Try again later.' },
+    message: { error: 'Too many requests. Try again later.', code: 'RATE_LIMITED' },
   });
 const lookupLimiter = limiter('org-lookup', 15 * 60 * 1000, 120);
 const requestLimiter = limiter('org-request', 60 * 60 * 1000, config.ORG_REQUEST_RATE_LIMIT_MAX);

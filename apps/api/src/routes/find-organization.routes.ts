@@ -30,7 +30,7 @@ const ipLimiter = rateLimit({
   limit: config.FIND_ORG_RATE_LIMIT_MAX,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: { error: 'Too many requests. Try again later.' },
+  message: { error: 'Too many requests. Try again later.', code: 'RATE_LIMITED' },
 });
 
 /** Counts lookups per e-mail address (shared through Redis like the limiters). Over the limit the answer stays the same; only the mail is skipped. */

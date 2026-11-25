@@ -20,6 +20,7 @@ import { platformHi as hPlatformHi } from './h-platform.hi';
 import { formsHi as hFormsHi } from './h-forms.hi';
 import { miscHi as hMiscHi } from './h-misc.hi';
 import { timeHi as hTimeHi } from './h-time.hi';
+import { apiErrorHi } from './x-apierror.hi';
 
 // हिन्दी संदेश। Typed against English: a missing key is a compile error. The wording is natural Hindi as used in
 // Indian education software (common English terms such as "लॉग इन", "ई-मेल" and "पासवर्ड" are kept where people use
@@ -46,6 +47,7 @@ export const hi: Record<MessageKey, string> = {
   ...hFormsHi,
   ...hMiscHi,
   ...hTimeHi,
+  ...apiErrorHi,
   'language.label': 'भाषा',
 
   'common.loading': 'लोड हो रहा है…',

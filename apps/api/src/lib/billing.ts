@@ -144,7 +144,12 @@ async function limitsOf(tenantId: string) {
 }
 
 const courseFull = (limit: number) =>
-  new HttpError(402, `Your plan allows ${limit} courses and all are in use. Archive a course or upgrade the plan.`);
+  HttpError.coded(
+    402,
+    'COURSE_LIMIT_REACHED',
+    `Your plan allows ${limit} courses and all are in use. Archive a course or upgrade the plan.`,
+    { limit }
+  );
 const storageFull = () => new HttpError(402, "Your plan's storage is full. Delete files or upgrade the plan.");
 
 /** 402 when creating one more course would pass the plan's course limit. A fast check; withCourseSlot is the strict one. */

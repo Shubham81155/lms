@@ -22,6 +22,7 @@ import { platformEn as hPlatformEn } from './h-platform.en';
 import { formsEn as hFormsEn } from './h-forms.en';
 import { miscEn as hMiscEn } from './h-misc.en';
 import { timeEn as hTimeEn } from './h-time.en';
+import { apiErrorEn } from './x-apierror.en';
 
 export const en = {
   ...billingEn,
@@ -45,6 +46,7 @@ export const en = {
   ...hFormsEn,
   ...hMiscEn,
   ...hTimeEn,
+  ...apiErrorEn,
   'language.label': 'Language',
 
   'common.loading': 'Loading…',

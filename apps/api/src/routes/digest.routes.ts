@@ -21,7 +21,7 @@ const limiter = rateLimit({
   limit: 60,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: { error: 'Too many requests. Try again later.' },
+  message: { error: 'Too many requests. Try again later.', code: 'RATE_LIMITED' },
 });
 router.use(limiter);
 

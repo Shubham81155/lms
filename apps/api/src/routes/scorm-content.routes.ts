@@ -163,7 +163,7 @@ const commitLimiter = rateLimit({
   legacyHeaders: false,
   store: rateLimitStore('scorm-commit'),
   passOnStoreError: true,
-  message: { error: 'Too many saves. Try again shortly.' },
+  message: { error: 'Too many saves. Try again shortly.', code: 'RATE_LIMITED' },
 });
 
 /** POST /scorm-content/:token/__commit {cmi}: saves the learner's data; a completed package finishes its lessons. */

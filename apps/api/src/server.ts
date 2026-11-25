@@ -163,7 +163,7 @@ app.use(
     limit: config.API_RATE_LIMIT_MAX,
     store: rateLimitStore('api'),
     passOnStoreError: true,
-    message: { error: 'Too many requests. Slow down and try again shortly.' },
+    message: { error: 'Too many requests. Slow down and try again shortly.', code: 'RATE_LIMITED' },
   })
 );
 app.use(
@@ -174,7 +174,7 @@ app.use(
     store: rateLimitStore('api-write'),
     passOnStoreError: true,
     skip: (req) => req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS',
-    message: { error: 'Too many changes in a short time. Try again shortly.' },
+    message: { error: 'Too many changes in a short time. Try again shortly.', code: 'RATE_LIMITED' },
   })
 );
 

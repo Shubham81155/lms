@@ -22,7 +22,7 @@ const askLimiter = rateLimit({
   passOnStoreError: true,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: { error: 'Too many requests' },
+  message: { error: 'Too many requests', code: 'RATE_LIMITED' },
 });
 
 export const tlsAskQuery = z.object({

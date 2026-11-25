@@ -96,7 +96,7 @@ router.post(
     if (!u.mfaEnabled) throw new HttpError(409, 'Two-factor authentication is not enabled');
 
     const pw = await verifyPassword(password, u.passwordHash);
-    if (!pw.valid || !(await verifySecondFactor(u, code))) throw new HttpError(401, 'Password or code is incorrect');
+    if (!pw.valid || !(await verifySecondFactor(u, code))) throw HttpError.coded(401, 'MFA_INVALID', 'Password or code is incorrect');
 
     await prisma.user.update({ where: { id: u.id }, data: { mfaEnabled: false, mfaSecret: null, mfaRecoveryHashes: [] } });
     await logAuditEvent({

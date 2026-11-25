@@ -18,7 +18,7 @@ const verifyLimiter = rateLimit({
   limit: 60,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: { error: 'Too many verification requests. Try again later.' },
+  message: { error: 'Too many verification requests. Try again later.', code: 'RATE_LIMITED' },
 });
 
 export const verifyQuery = z.object({ tenant: z.string().trim().min(1).max(100).optional() });

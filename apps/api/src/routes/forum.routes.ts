@@ -145,7 +145,7 @@ router.get(
 router.post(
   '/courses/:courseId/threads',
   route('Failed to create thread', async (req, res) => {
-    if (!canWrite(req)) throw new HttpError(403, 'Forbidden: auditors have read-only access');
+    if (!canWrite(req)) throw HttpError.coded(403, 'FORBIDDEN_AUDITOR_READ_ONLY', 'Forbidden: auditors have read-only access');
     const access = await requireContentAccess(req, idSchema.parse(req.params.courseId));
     const body = parseBody(req, threadSchema);
     const thread = await prisma.forumThread.create({
@@ -217,7 +217,7 @@ router.get(
 router.post(
   '/threads/:id/posts',
   route('Failed to post reply', async (req, res) => {
-    if (!canWrite(req)) throw new HttpError(403, 'Forbidden: auditors have read-only access');
+    if (!canWrite(req)) throw HttpError.coded(403, 'FORBIDDEN_AUDITOR_READ_ONLY', 'Forbidden: auditors have read-only access');
     const tenantId = tenantIdOf(req);
     const { thread, access } = await loadThread(req, idSchema.parse(req.params.id));
     if (thread.locked && !access.isStaff) throw new HttpError(409, 'This thread is locked');
@@ -249,7 +249,7 @@ router.post(
 router.post(
   '/votes',
   route('Failed to record vote', async (req, res) => {
-    if (!canWrite(req)) throw new HttpError(403, 'Forbidden: auditors have read-only access');
+    if (!canWrite(req)) throw HttpError.coded(403, 'FORBIDDEN_AUDITOR_READ_ONLY', 'Forbidden: auditors have read-only access');
     const tenantId = tenantIdOf(req);
     const { targetType, targetId } = parseBody(req, voteSchema);
     const courseId =
@@ -281,7 +281,7 @@ router.post(
 router.post(
   '/flags',
   route('Failed to submit report', async (req, res) => {
-    if (!canWrite(req)) throw new HttpError(403, 'Forbidden: auditors have read-only access');
+    if (!canWrite(req)) throw HttpError.coded(403, 'FORBIDDEN_AUDITOR_READ_ONLY', 'Forbidden: auditors have read-only access');
     const tenantId = tenantIdOf(req);
     const { targetType, targetId, reason } = parseBody(req, flagSchema);
     const courseId =

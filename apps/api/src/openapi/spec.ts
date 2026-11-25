@@ -189,7 +189,7 @@ export function buildOpenApi() {
       title: 'Enterprise LMS API',
       version: '1.0.0',
       description:
-        'Generated from the routes the server actually mounts. Every route is listed with its authentication and required roles; request and response schemas are filled in for the documented endpoints and are being extended. Errors are `{ error, details?, requestId }`.',
+        'Generated from the routes the server actually mounts. Every route is listed with its authentication and required roles; request and response schemas are filled in for the documented endpoints and are being extended. Errors are `{ error, code?, params?, details?, requestId }`: `error` is an English message, `code` a stable identifier clients can translate, `params` the values used in a templated message.',
     },
     servers: [{ url: '/' }],
   });
