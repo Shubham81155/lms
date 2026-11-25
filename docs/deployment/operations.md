@@ -14,7 +14,7 @@ alias dc='docker compose -f docker-compose.prod.yml'
 | `caddy`, `web`, `api`, `migrate`, `postgres`, `redis` | (always)     | the application, see dns-and-tls.md                                                                        |
 | `clamav`                                              | `scan`       | virus scanning of uploads                                                                                  |
 | `backup`                                              | `backup`     | nightly `pg_dump`, retention, optional encryption and S3 copy; serves backup freshness on an internal port |
-| `prometheus`, `alertmanager`                          | `monitoring` | metrics, alert rules (`deploy/monitoring/alerts.yml`), notifications                                       |
+| `prometheus`, `alertmanager`, `grafana`               | `monitoring` | metrics, alert rules (`deploy/monitoring/alerts.yml`), notifications, dashboards                           |
 
 Profiles are switched on in `.env` (`COMPOSE_PROFILES=backup,monitoring`, comma separated, add `scan` if used) or per
 command (`dc --profile backup ...`). Everything else about them is in the "Backups" and "monitoring" sections of
@@ -120,6 +120,21 @@ Test the route once: stop the api for 3 minutes (`dc stop api`, then `dc start a
 `docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool prom/prometheus:v2.55.1 check rules /m/alerts.yml`.
 With several API replicas the job alerts use `max by (job)`, so a replica that never gets the lock does not raise them.
 TLS certificate expiry is not monitored here: Caddy renews on its own; watch `dc logs caddy` after DNS changes.
+
+### Grafana dashboards
+
+The `monitoring` profile also starts Grafana (`127.0.0.1:3000`, never published to the internet). Set
+`GRAFANA_ADMIN_PASSWORD` in `.env` first: there is no default and the container exits at start-up without it
+(`GRAFANA_ADMIN_USER` defaults to `admin`, `GRAFANA_PORT` to 3000). Reach it with
+`ssh -L 3000:127.0.0.1:3000 <server>`, then http://localhost:3000, folder "LMS". Sign-up and anonymous access are off.
+
+The datasource (Prometheus at `prometheus:9090`) and two dashboards are provisioned read-only from
+`deploy/monitoring/grafana/`: **LMS API overview** (request rate, rate by status, 5xx ratio, p50/p95/p99 latency, slowest
+and busiest routes, 5xx by route) and **LMS service health** (API/database up, e-mail and webhook queues, memory, event
+loop lag, CPU, background job runs and age, backup age). They use only the metrics the API and backup service export
+(`apps/api/src/lib/metrics.ts`), so change them together. To change a dashboard, edit the JSON in the repo (UI edits are not
+saved) and `dc --profile monitoring restart grafana`. The `grafana-data` volume keeps the admin password from first start;
+changing `GRAFANA_ADMIN_PASSWORD` later needs `dc exec grafana grafana cli admin reset-admin-password <new>`.
 
 ## Upgrading with a backup
 

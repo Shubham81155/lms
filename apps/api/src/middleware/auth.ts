@@ -55,11 +55,15 @@ function cookieOptions(): CookieOptions {
   };
 }
 
-export function setAuthCookie(res: Response, token: string): void {
+/**
+ * `persistent: false` sets a session cookie (no Expires), which the browser drops when it closes. The token inside
+ * still expires on its own schedule either way.
+ */
+export function setAuthCookie(res: Response, token: string, persistent = true): void {
   const decoded = jwt.decode(token) as { exp?: number } | null;
   res.cookie(AUTH_COOKIE, token, {
     ...cookieOptions(),
-    ...(decoded?.exp ? { expires: new Date(decoded.exp * 1000) } : {}),
+    ...(persistent && decoded?.exp ? { expires: new Date(decoded.exp * 1000) } : {}),
   });
 }
 
@@ -67,10 +71,14 @@ export function setAuthCookie(res: Response, token: string): void {
  * Issues the session cookie for a user, stamped with their current token version. Refuses (403) when the
  * organisation is suspended, whichever sign-in path (password, SSO, LTI) got here.
  */
-export async function startSession(res: Response, user: { id: string; role: string; email: string; tenantId: string }): Promise<void> {
+export async function startSession(
+  res: Response,
+  user: { id: string; role: string; email: string; tenantId: string },
+  opts: { persistent?: boolean } = {}
+): Promise<void> {
   const state = await loadSession(user.id, user.tenantId, true);
   if (tenantIsBlocked(state?.tenantStatus)) throw HttpError.coded(403, 'TENANT_SUSPENDED', TENANT_SUSPENDED_MESSAGE);
-  setAuthCookie(res, generateToken({ ...user, tokenVersion: state?.tokenVersion ?? 0 }));
+  setAuthCookie(res, generateToken({ ...user, tokenVersion: state?.tokenVersion ?? 0 }), opts.persistent ?? true);
 }
 
 export function clearAuthCookie(res: Response): void {

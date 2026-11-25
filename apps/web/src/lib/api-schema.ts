@@ -9630,6 +9630,7 @@ export interface operations {
                     email: string;
                     password: string;
                     mfaCode?: string;
+                    rememberMe?: boolean;
                 };
             };
         };

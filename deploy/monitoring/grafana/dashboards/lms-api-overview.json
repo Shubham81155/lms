@@ -1,0 +1,146 @@
+{
+  "uid": "lms-api-overview",
+  "title": "LMS API overview",
+  "tags": ["lms"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": { "list": [] },
+  "annotations": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Request rate (req/s)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "lms-prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_request_duration_seconds_count[$__rate_interval]))",
+          "legendFormat": "all",
+          "datasource": { "type": "prometheus", "uid": "lms-prometheus" }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Request rate by status class",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "lms-prometheus" },
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (rate(http_request_duration_seconds_count[$__rate_interval]))",
+          "legendFormat": "{{status}}",
+          "datasource": { "type": "prometheus", "uid": "lms-prometheus" }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "5xx error ratio",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "lms-prometheus" },
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_request_duration_seconds_count{status=~\"5..\"}[$__rate_interval])) / clamp_min(sum(rate(http_request_duration_seconds_count[$__rate_interval])), 0.001)",
+          "legendFormat": "5xx",
+          "datasource": { "type": "prometheus", "uid": "lms-prometheus" }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Latency percentiles",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "lms-prometheus" },
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_request_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p50",
+          "datasource": { "type": "prometheus", "uid": "lms-prometheus" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p95",
+          "datasource": { "type": "prometheus", "uid": "lms-prometheus" }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p99",
+          "datasource": { "type": "prometheus", "uid": "lms-prometheus" }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Slowest routes (p95)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "lms-prometheus" },
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(8, histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[$__rate_interval]))))",
+          "legendFormat": "{{route}}",
+          "datasource": { "type": "prometheus", "uid": "lms-prometheus" }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Top routes by request rate",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "lms-prometheus" },
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(8, sum by (route) (rate(http_request_duration_seconds_count[$__rate_interval])))",
+          "legendFormat": "{{route}}",
+          "datasource": { "type": "prometheus", "uid": "lms-prometheus" }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "5xx by route",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "lms-prometheus" },
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (route) (rate(http_request_duration_seconds_count{status=~\"5..\"}[$__rate_interval])) > 0",
+          "legendFormat": "{{route}}",
+          "datasource": { "type": "prometheus", "uid": "lms-prometheus" }
+        }
+      ]
+    }
+  ]
+}

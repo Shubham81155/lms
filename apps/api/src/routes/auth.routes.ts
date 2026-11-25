@@ -28,6 +28,8 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required').max(PASSWORD_MAX_LENGTH),
   /** TOTP code or recovery code; required only when the account has MFA enabled. */
   mfaCode: z.string().trim().min(6).max(32).optional(),
+  /** "Remember this workstation": keep the session across browser restarts (default). False: a session cookie. */
+  rememberMe: z.boolean().optional(),
 });
 
 const passwordSchema = z
@@ -84,7 +86,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
       });
     }
 
-    const { email, password, mfaCode } = parseResult.data;
+    const { email, password, mfaCode, rememberMe } = parseResult.data;
     const invalid = () => res.status(401).json({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' });
 
     // An account is only ever looked up in the organisation the request is for: the e-mail is never searched
@@ -216,12 +218,16 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
         select: publicUserSelect,
       });
 
-      await startSession(res, {
-        id: updatedUser.id,
-        role: updatedUser.role,
-        email: updatedUser.email,
-        tenantId: updatedUser.tenantId,
-      });
+      await startSession(
+        res,
+        {
+          id: updatedUser.id,
+          role: updatedUser.role,
+          email: updatedUser.email,
+          tenantId: updatedUser.tenantId,
+        },
+        { persistent: rememberMe !== false }
+      );
 
       await logAuditEvent({
         tenantId: activeTenant.id,

@@ -11245,6 +11245,9 @@
                     "type": "string",
                     "minLength": 6,
                     "maxLength": 32
+                  },
+                  "rememberMe": {
+                    "type": "boolean"
                   }
                 },
                 "required": [

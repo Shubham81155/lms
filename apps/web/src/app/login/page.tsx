@@ -76,7 +76,7 @@ function LoginForm() {
     }
 
     setIsSubmitting(true);
-    const result = await login(email, password, needsMfa ? mfaCode.trim() : undefined);
+    const result = await login(email, password, needsMfa ? mfaCode.trim() : undefined, rememberMe);
 
     if (result.success && result.targetRoute) {
       // Only follow same-site relative paths from ?next= (browsers read "/\evil.com" and "/<TAB>/evil.com" as off-site)

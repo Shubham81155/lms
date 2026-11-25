@@ -43,7 +43,8 @@ interface AuthContextType {
   login: (
     email: string,
     password: string,
-    mfaCode?: string
+    mfaCode?: string,
+    rememberMe?: boolean
   ) => Promise<{ success: boolean; targetRoute?: string; error?: string; mfaRequired?: boolean }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -127,12 +128,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user, isLoading, pathname, router]);
 
-  const login = useCallback(async (email: string, password: string, mfaCode?: string) => {
+  const login = useCallback(async (email: string, password: string, mfaCode?: string, rememberMe?: boolean) => {
     try {
       const data = await api.post<{ user: ApiUser }>('/api/v1/auth/login', {
         email,
         password,
         ...(mfaCode ? { mfaCode } : {}),
+        ...(rememberMe === false ? { rememberMe: false } : {}),
       });
       const session = toSession(data.user);
       setUser(session);

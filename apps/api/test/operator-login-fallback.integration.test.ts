@@ -80,3 +80,24 @@ describe('operator super admin sign-in on the default host', () => {
     expect((await login('op-super@x.edu', PASSWORD, 'default-tenant')).status).toBe(423);
   });
 });
+
+describe('"Remember this workstation"', () => {
+  const sessionCookie = (res: request.Response) =>
+    (res.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('lms_token=') || /token/i.test(c.split('=')[0]))!;
+
+  it('keeps the session across browser restarts by default (the cookie has an expiry)', async () => {
+    const res = await login('y-admin@x.edu', PASSWORD, 'yale');
+    expect(res.status).toBe(200);
+    expect(sessionCookie(res)).toMatch(/Expires=/i);
+  });
+
+  it('sets a session cookie, dropped when the browser closes, when it is unchecked', async () => {
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .set('x-tenant-id', 'yale')
+      .send({ email: 'y-admin@x.edu', password: PASSWORD, rememberMe: false });
+    expect(res.status).toBe(200);
+    expect(sessionCookie(res)).not.toMatch(/Expires=/i);
+    expect(sessionCookie(res)).toMatch(/HttpOnly/i);
+  });
+});

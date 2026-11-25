@@ -367,6 +367,44 @@ services:
       retries: 3
     logging: *logging
 
+  # Grafana (monitoring profile): dashboards over Prometheus, provisioned from deploy/monitoring/grafana (datasource and
+  # two dashboards, read-only). 127.0.0.1 only, like Prometheus: ssh -L 3000:127.0.0.1:3000 server. It refuses to start
+  # without GRAFANA_ADMIN_PASSWORD in .env (no default); sign-up, anonymous access and telemetry are off.
+  grafana:
+    image: grafana/grafana:11.3.1
+    profiles: [monitoring]
+    restart: unless-stopped
+    depends_on:
+      prometheus: { condition: service_started }
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        [ -n "$$GF_SECURITY_ADMIN_PASSWORD" ] || { echo "GRAFANA_ADMIN_PASSWORD is not set in .env" >&2; exit 1; }
+        exec /run.sh
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_SERVER_ROOT_URL: http://localhost:${GRAFANA_PORT:-3000}/
+    volumes:
+      - ./deploy/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3000}:3000'
+    networks: [backend, edge] # backend: prometheus; edge: so the published port works (backend is internal)
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/api/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: *logging
+
 networks:
   edge: {}
   backend:
@@ -381,3 +419,4 @@ volumes:
   backups:
   prometheus-data:
   alertmanager-data:
+  grafana-data:
