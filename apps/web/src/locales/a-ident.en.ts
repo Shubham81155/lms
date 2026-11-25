@@ -166,6 +166,8 @@ export const identEn = {
   'ident.audit.ip': 'IP address',
   'ident.audit.loading': 'Loading…',
   'ident.audit.empty': 'No entries match.',
+  'ident.audit.localhost': 'Localhost',
+  'ident.audit.localhostTitle': 'This computer (127.0.0.1)',
   'ident.audit.system': 'system',
   'ident.audit.entries.one': '{count} entry',
   'ident.audit.entries.other': '{count} entries',

@@ -3,9 +3,9 @@
 import React from 'react';
 import Link from 'next/link';
 import { useApiData } from '@/hooks/useApiData';
-import { BrandLogo } from '@/components/BrandLogo';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { LanguageSwitcher, RichText, useT } from '@/lib/i18n';
+import { MAIN_ID, PublicHeader } from '@/components/public/PublicHeader';
+import { PublicFooter } from '@/components/public/PublicFooter';
+import { RichText, useT } from '@/lib/i18n';
 import { Banner } from '@/components/admin/IdentityPanels';
 
 interface Notice {
@@ -14,8 +14,8 @@ interface Notice {
   responseDays: number | null;
 }
 
-const h2 = 'text-base font-bold text-ink';
-const p = 'text-xs text-ink-muted leading-relaxed';
+const h2 = 'text-lg font-bold text-ink';
+const p = 'text-sm text-ink-muted leading-relaxed';
 
 /** Public privacy notice of the organisation the address names, with its grievance officer (DPDP Act). */
 export default function PrivacyNoticePage() {
@@ -25,17 +25,9 @@ export default function PrivacyNoticePage() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
-      <header className="border-b border-line bg-canvas/80 backdrop-blur-md px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <BrandLogo />
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
-      <main id="main-content" className="flex-1 p-6">
-        <div className="mx-auto w-full max-w-2xl bg-surface border border-line rounded-3xl p-8 space-y-6">
+      <PublicHeader back />
+      <main id={MAIN_ID} className="flex-1 px-4 py-8 sm:p-6">
+        <div className="mx-auto w-full max-w-2xl bg-surface border border-line rounded-3xl p-6 sm:p-8 space-y-6">
           <div className="space-y-1.5">
             <h1 className="text-2xl font-extrabold text-ink">{t('privacy.page.title')}</h1>
             {n && <p className="text-xs text-ink-muted">{n.organisation}</p>}
@@ -52,7 +44,7 @@ export default function PrivacyNoticePage() {
             <h2 id="rights-h" className={h2}>
               {t('privacy.page.rightsTitle')}
             </h2>
-            <ul className="list-disc pl-5 space-y-1 text-xs text-ink-muted leading-relaxed">
+            <ul className="list-disc pl-5 space-y-1 text-sm text-ink-muted leading-relaxed">
               <li>{t('privacy.page.right1')}</li>
               <li>{t('privacy.page.right2')}</li>
               <li>{t('privacy.page.right3')}</li>
@@ -71,7 +63,7 @@ export default function PrivacyNoticePage() {
             {error && <Banner kind="error">{error}</Banner>}
             {n && !n.officer && <p className={p}>{t('privacy.page.noOfficer')}</p>}
             {n?.officer && (
-              <address className="not-italic text-xs text-ink space-y-0.5">
+              <address className="not-italic text-sm text-ink space-y-0.5">
                 <p className="font-semibold">{n.officer.name}</p>
                 <p>
                   <a href={`mailto:${n.officer.email}`} className="text-brand-fg hover:underline underline-offset-2">
@@ -92,6 +84,7 @@ export default function PrivacyNoticePage() {
           </p>
         </div>
       </main>
+      <PublicFooter />
     </div>
   );
 }

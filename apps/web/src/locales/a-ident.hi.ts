@@ -169,6 +169,8 @@ export const identHi: Record<keyof typeof identEn, string> = {
   'ident.audit.ip': 'IP पता',
   'ident.audit.loading': 'लोड हो रहा है…',
   'ident.audit.empty': 'कोई प्रविष्टि मेल नहीं खाती।',
+  'ident.audit.localhost': 'लोकलहोस्ट',
+  'ident.audit.localhostTitle': 'यही कंप्यूटर (127.0.0.1)',
   'ident.audit.system': 'सिस्टम',
   'ident.audit.entries.one': '{count} प्रविष्टि',
   'ident.audit.entries.other': '{count} प्रविष्टियाँ',

@@ -52,44 +52,51 @@ export const AssignmentGrading: React.FC<{
       aria-label={t('grading.as.title')}
     >
       <div className="bg-surface border border-line rounded-3xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-        <div className="bg-canvas border-b border-line px-6 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-2xl bg-brand/20 border border-brand/30 flex items-center justify-center text-brand-fg">
+        <div className="bg-canvas border-b border-line px-4 sm:px-6 py-4 flex flex-wrap items-center gap-3 sm:gap-4">
+          <div className="flex flex-1 min-w-0 items-center gap-3">
+            <div className="h-9 w-9 shrink-0 rounded-2xl bg-brand/20 border border-brand/30 flex items-center justify-center text-brand-fg">
               <ClipboardCheck className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="font-bold text-base text-ink">{t('grading.as.title')}</h3>
               <p className="text-xs text-ink-muted">{t('grading.as.subtitle')}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <select className={inputClass} aria-label={t('grading.course')} value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+          <div className="order-last w-full sm:order-none sm:w-auto flex flex-wrap items-center gap-2">
+            <select
+              className={`${inputClass} min-w-0 flex-1 sm:flex-none sm:max-w-xs`}
+              aria-label={t('grading.course')}
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+            >
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.code} · {c.title}
                 </option>
               ))}
             </select>
-            <select
-              className={inputClass}
-              aria-label={t('grading.as.assignment')}
-              value={assignmentId}
-              onChange={(e) => setAssignmentId(e.target.value)}
-            >
-              {list.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.title}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={onClose}
-              aria-label={t('grading.close')}
-              className="p-1 rounded-xl hover:bg-raised text-ink-muted hover:text-ink"
-            >
-              <X className="h-5 w-5" />
-            </button>
+            {list.length > 0 && (
+              <select
+                className={`${inputClass} min-w-0 flex-1 sm:flex-none sm:max-w-xs`}
+                aria-label={t('grading.as.assignment')}
+                value={assignmentId}
+                onChange={(e) => setAssignmentId(e.target.value)}
+              >
+                {list.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
+          <button
+            onClick={onClose}
+            aria-label={t('grading.close')}
+            className="shrink-0 p-1 rounded-xl hover:bg-raised text-ink-muted hover:text-ink"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
         <div className="bg-canvas/60 border-b border-line px-6 py-2.5 flex gap-2">
           {(['submissions', 'rubric', 'appeals'] as const).map((id) => (

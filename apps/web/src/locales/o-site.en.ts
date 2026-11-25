@@ -96,6 +96,7 @@ export const siteEn = {
   'site.home.cta.body': 'Use the account your institution gave you to sign in, or bring your institution on board.',
   'site.home.footer.rights': '© GuruGyan Learning Management System. All rights reserved.',
   'site.home.footer.forgot': 'Forgot password',
+  'site.footer.nav': 'Site links',
 
   // Registration: form
   'site.reg.title': 'Register your organisation',

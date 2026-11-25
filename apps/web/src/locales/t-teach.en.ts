@@ -206,6 +206,8 @@ export const teachEn = {
   'teach.page.stat.completion': 'Completion rate',
   'teach.page.stat.avgProgress': 'Average progress {count}%',
   'teach.page.myCourses': 'My courses',
+  'teach.courses.more': 'More',
+  'teach.courses.moreAria': 'More tools for {code}',
   'teach.page.emptyInstructor': 'You do not teach any course yet. Create one, or ask an administrator to assign you.',
   'teach.page.emptyStaff': 'You are not assigned to any course yet.',
   'teach.page.nothingWaiting': 'Nothing is waiting for a grade.',

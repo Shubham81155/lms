@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { useAction, useApiData } from '@/hooks/useApiData';
 import { Banner } from '@/components/admin/IdentityPanels';
 import { useT } from '@/lib/i18n';
+import { CellLabel, stackTable as st } from './stackTable';
 
 // Administrators oversee courses rather than teach them: who teaches what, how many learners, and the
 // decisions only they can make (teachers, final grades, archiving). Teaching tools stay with the teachers.
@@ -87,7 +88,7 @@ export const AdminCourseTable: React.FC<{ onOpenGradebook: (courseId: string) =>
     });
 
   return (
-    <section className="bg-surface border border-line rounded-3xl p-6 shadow-xl space-y-4" aria-labelledby="admin-courses-h">
+    <section className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl space-y-4" aria-labelledby="admin-courses-h">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 id="admin-courses-h" className="font-bold text-base text-ink flex items-center gap-2">
@@ -105,11 +106,11 @@ export const AdminCourseTable: React.FC<{ onOpenGradebook: (courseId: string) =>
             setQuery(search.trim());
           }}
         >
-          <label className="relative">
+          <label className="relative min-w-0 flex-1 sm:flex-none">
             <span className="sr-only">{t('people.courses.searchLabel')}</span>
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-subtle" aria-hidden="true" />
             <input
-              className={`${input} w-48 pl-8`}
+              className={`${input} w-full sm:w-48 pl-8`}
               type="search"
               placeholder={t('people.courses.searchPlaceholder')}
               value={search}
@@ -137,8 +138,8 @@ export const AdminCourseTable: React.FC<{ onOpenGradebook: (courseId: string) =>
       {(error || list.error) && <Banner kind="error">{error || list.error}</Banner>}
 
       <div className="overflow-x-auto rounded-2xl border border-line">
-        <table className="w-full min-w-[720px] text-left text-xs">
-          <thead className="bg-canvas text-[11px] uppercase tracking-wider text-ink-subtle">
+        <table className={`${st.table} md:min-w-[720px]`}>
+          <thead className={`${st.thead} bg-canvas text-[11px] uppercase tracking-wider text-ink-subtle`}>
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">
                 {t('people.courses.colCourse')}
@@ -157,17 +158,17 @@ export const AdminCourseTable: React.FC<{ onOpenGradebook: (courseId: string) =>
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className={st.tbody}>
             {list.isLoading && rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-ink-subtle">
+              <tr className={st.tr}>
+                <td colSpan={5} className={`${st.block} px-4 py-6 text-center text-ink-subtle`}>
                   {t('people.courses.loading')}
                 </td>
               </tr>
             )}
             {!list.isLoading && rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-ink-muted">
+              <tr className={st.tr}>
+                <td colSpan={5} className={`${st.block} px-4 py-8 text-center text-ink-muted`}>
                   {query || status ? t('people.courses.noMatch') : t('people.courses.none')}
                 </td>
               </tr>
@@ -175,9 +176,9 @@ export const AdminCourseTable: React.FC<{ onOpenGradebook: (courseId: string) =>
             {rows.map((c) => {
               const teachers = [...(c.instructors ?? [])].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
               return (
-                <tr key={c.id} className="align-top">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
+                <tr key={c.id} className={`${st.tr} align-top`}>
+                  <td className={`${st.block} px-4 py-1.5 md:py-3`}>
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-brand/15 text-brand-fg border border-brand/40">
                         {c.code}
                       </span>
@@ -190,11 +191,12 @@ export const AdminCourseTable: React.FC<{ onOpenGradebook: (courseId: string) =>
                     <div className="mt-1 font-semibold text-ink">{c.title}</div>
                     {c.term?.name && <div className="text-[11px] text-ink-subtle">{c.term.name}</div>}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className={`${st.cell} px-4 py-1 md:py-3`}>
+                    <CellLabel>{t('people.courses.colTeachers')}</CellLabel>
                     {teachers.length === 0 ? (
                       <span className="text-accent">{t('people.courses.noTeacher')}</span>
                     ) : (
-                      <ul className="space-y-0.5">
+                      <ul className="space-y-0.5 text-right md:text-left">
                         {teachers.map((tm) => (
                           <li key={tm.user.id} className="text-ink">
                             {nameOf(tm.user)}
@@ -204,14 +206,18 @@ export const AdminCourseTable: React.FC<{ onOpenGradebook: (courseId: string) =>
                       </ul>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ink">{t.number(c.enrollmentCount)}</td>
-                  <td className="px-4 py-3">
+                  <td className={`${st.cell} px-4 py-1 md:py-3 text-right tabular-nums text-ink`}>
+                    <CellLabel>{t('people.courses.colLearners')}</CellLabel>
+                    {t.number(c.enrollmentCount)}
+                  </td>
+                  <td className={`${st.cell} px-4 py-1 md:py-3`}>
+                    <CellLabel>{t('people.courses.colStatus')}</CellLabel>
                     <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${STATUS_STYLE[c.status]}`}>
                       {t.dyn(`people.courses.status.${c.status}`, c.status.toLowerCase())}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap justify-end gap-1.5">
+                  <td className={`${st.block} px-4 pt-2 pb-1.5 md:py-3`}>
+                    <div className="flex flex-wrap gap-1.5 md:justify-end">
                       <button
                         type="button"
                         className={ghost}

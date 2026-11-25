@@ -49,7 +49,7 @@ export const CourseReviewPanel: React.FC<{ onDecided?: () => void }> = ({ onDeci
     });
 
   return (
-    <section className="bg-surface border border-line rounded-3xl p-6 shadow-xl space-y-4" aria-labelledby="review-h">
+    <section className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl space-y-4" aria-labelledby="review-h">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 id="review-h" className="font-bold text-base text-ink">

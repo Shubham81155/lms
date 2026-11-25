@@ -210,6 +210,8 @@ export const teachHi: Record<keyof typeof teachEn, string> = {
   'teach.page.stat.completion': 'पूर्णता दर',
   'teach.page.stat.avgProgress': 'औसत प्रगति {count}%',
   'teach.page.myCourses': 'मेरे पाठ्यक्रम',
+  'teach.courses.more': 'और',
+  'teach.courses.moreAria': '{code} के और टूल',
   'teach.page.emptyInstructor': 'आप अभी कोई पाठ्यक्रम नहीं पढ़ाते। एक बनाएँ, या किसी प्रशासक से नियुक्त करने को कहें।',
   'teach.page.emptyStaff': 'आपको अभी किसी पाठ्यक्रम में नियुक्त नहीं किया गया है।',
   'teach.page.nothingWaiting': 'किसी के ग्रेड की प्रतीक्षा नहीं है।',

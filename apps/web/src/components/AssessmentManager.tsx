@@ -41,17 +41,17 @@ export const AssessmentManager: React.FC<{
       aria-label={t('assess.mgr.dialog')}
     >
       <div className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl">
-        <div className="flex items-center justify-between gap-4 border-b border-line bg-canvas px-6 py-4">
-          <div>
+        <div className="flex flex-wrap items-center gap-3 border-b border-line bg-canvas px-4 py-4 sm:gap-4 sm:px-6">
+          <div className="min-w-0 flex-1">
             <h3 className="text-base font-bold text-ink">{t('assess.mgr.dialog')}</h3>
             <p className="text-xs text-ink-muted">{canEdit ? t('assess.mgr.subEdit') : t('assess.mgr.subView')}</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="order-last w-full sm:order-none sm:w-auto">
             <select
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
               aria-label={t('assess.common.course')}
-              className="rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
+              className="w-full rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink focus:border-brand focus:outline-none sm:w-auto sm:max-w-xs"
             >
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -59,14 +59,14 @@ export const AssessmentManager: React.FC<{
                 </option>
               ))}
             </select>
-            <button
-              onClick={onClose}
-              aria-label={t('assess.common.close')}
-              className="rounded-xl p-1 text-ink-muted transition-colors hover:bg-raised hover:text-ink"
-            >
-              <X className="h-5 w-5" />
-            </button>
           </div>
+          <button
+            onClick={onClose}
+            aria-label={t('assess.common.close')}
+            className="shrink-0 rounded-xl p-1 text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         <div

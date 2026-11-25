@@ -97,7 +97,7 @@ export const LessonFields: React.FC<LessonFieldsProps> = ({ lesson, label, onCha
   };
   return (
     <div className="bg-surface border border-line/80 p-3 rounded-xl space-y-2 text-xs">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <input
           type="text"
           value={lesson.title}
@@ -106,7 +106,7 @@ export const LessonFields: React.FC<LessonFieldsProps> = ({ lesson, label, onCha
           maxLength={255}
           aria-label={t('builder.lesson.aria.title', { label })}
           disabled={disabled}
-          className="min-w-0 flex-1 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-brand"
+          className="min-w-0 flex-1 basis-full sm:basis-0 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-brand"
         />
         <select
           value={lesson.type}

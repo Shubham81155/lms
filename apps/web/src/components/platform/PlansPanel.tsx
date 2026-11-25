@@ -5,6 +5,7 @@ import { CreditCard } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction, useApiData } from '@/hooks/useApiData';
 import { Banner } from '@/components/admin/IdentityPanels';
+import { CellLabel, stackTable as st } from '@/components/admin/stackTable';
 import {
   formatInr,
   MONTHLY_PAISE,
@@ -299,7 +300,7 @@ export const PlansPanel: React.FC<{ onChanged?: () => void }> = ({ onChanged }) 
   };
 
   return (
-    <section className="space-y-5 rounded-3xl border border-line bg-surface p-6 shadow-xl" aria-labelledby="plans-h">
+    <section className="space-y-5 rounded-3xl border border-line bg-surface p-4 sm:p-6 shadow-xl" aria-labelledby="plans-h">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 id="plans-h" className="flex items-center gap-2 font-bold text-base text-ink">
@@ -337,8 +338,8 @@ export const PlansPanel: React.FC<{ onChanged?: () => void }> = ({ onChanged }) 
       {list.data && plans.length === 0 && <p className="text-xs text-ink-muted">{t('plans.empty')}</p>}
       {plans.length > 0 && (
         <div className="overflow-x-auto rounded-2xl border border-line">
-          <table className="w-full min-w-[760px] text-left text-xs">
-            <thead className="bg-canvas text-[11px] uppercase tracking-wider text-ink-subtle">
+          <table className={`${st.table} md:min-w-[760px]`}>
+            <thead className={`${st.thead} bg-canvas text-[11px] uppercase tracking-wider text-ink-subtle`}>
               <tr>
                 <th scope="col" className="px-3 py-2.5 font-semibold">
                   {t('plans.col.plan')}
@@ -366,20 +367,38 @@ export const PlansPanel: React.FC<{ onChanged?: () => void }> = ({ onChanged }) 
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className={st.tbody}>
               {plans.map((p) => (
-                <tr key={p.id}>
-                  <td className="px-3 py-2.5">
+                <tr key={p.id} className={st.tr}>
+                  <td className={`${st.block} px-3 py-1.5 md:py-2.5`}>
                     <div className="font-semibold text-ink">{p.name}</div>
                     <div className="font-mono text-[11px] text-ink-subtle">{p.code}</div>
                   </td>
-                  <td className="px-3 py-2.5 text-ink-muted">{tierText(t, p.tier)}</td>
-                  <td className="px-3 py-2.5 text-ink-muted">{limit(t, p.seatLimit)}</td>
-                  <td className="px-3 py-2.5 text-ink-muted">{limit(t, p.courseLimit)}</td>
-                  <td className="px-3 py-2.5 text-ink-muted">{limit(t, p.storageGb, t('plans.gbUnit'))}</td>
-                  <td className="px-3 py-2.5 text-right text-ink">{formatInr(p.monthlyPaise)}</td>
-                  <td className="px-3 py-2.5 text-right text-ink">{formatInr(p.yearlyPaise)}</td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className={`${st.cell} px-3 py-1 md:py-2.5 text-ink-muted`}>
+                    <CellLabel>{t('plans.col.features')}</CellLabel>
+                    {tierText(t, p.tier)}
+                  </td>
+                  <td className={`${st.cell} px-3 py-1 md:py-2.5 text-ink-muted`}>
+                    <CellLabel>{t('plans.col.seats')}</CellLabel>
+                    {limit(t, p.seatLimit)}
+                  </td>
+                  <td className={`${st.cell} px-3 py-1 md:py-2.5 text-ink-muted`}>
+                    <CellLabel>{t('plans.col.courses')}</CellLabel>
+                    {limit(t, p.courseLimit)}
+                  </td>
+                  <td className={`${st.cell} px-3 py-1 md:py-2.5 text-ink-muted`}>
+                    <CellLabel>{t('plans.col.storage')}</CellLabel>
+                    {limit(t, p.storageGb, t('plans.gbUnit'))}
+                  </td>
+                  <td className={`${st.cell} px-3 py-1 md:py-2.5 md:text-right text-ink`}>
+                    <CellLabel>{t('plans.col.perMonth')}</CellLabel>
+                    {formatInr(p.monthlyPaise)}
+                  </td>
+                  <td className={`${st.cell} px-3 py-1 md:py-2.5 md:text-right text-ink`}>
+                    <CellLabel>{t('plans.col.perYear')}</CellLabel>
+                    {formatInr(p.yearlyPaise)}
+                  </td>
+                  <td className={`${st.block} px-3 pt-2 pb-1.5 md:py-2.5 md:text-right`}>
                     <button
                       type="button"
                       className={ghost}

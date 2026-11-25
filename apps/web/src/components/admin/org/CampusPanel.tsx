@@ -89,7 +89,7 @@ const InlineRename: React.FC<{
   }
   return (
     <form
-      className="flex items-center gap-2"
+      className="flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (trimmed && trimmed !== name) onSave(trimmed);
@@ -98,7 +98,7 @@ const InlineRename: React.FC<{
     >
       <Input
         fullWidth={false}
-        className="min-w-40"
+        className="min-w-0 flex-1 basis-40"
         aria-label={t(what === 'campus' ? 'orgadm.campus.newNameAria' : 'orgadm.dept.newNameAria', { name })}
         maxLength={120}
         autoFocus
@@ -159,16 +159,16 @@ export const CampusPanel: React.FC = () => {
               onSave={(name) => act(() => api.patch(`/api/v1/admin/campuses/${c.id}`, { name }))}
             >
               {(rename) => (
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h4 className="text-sm font-bold text-ink">
-                      {c.name} <span className="text-[10px] font-mono text-ink-subtle ml-1">{c.code}</span>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-bold text-ink break-words">
+                      {c.name} <span className="text-[10px] font-mono text-ink-subtle ml-1 whitespace-nowrap">{c.code}</span>
                     </h4>
                     <p className="text-[11px] text-ink-subtle">
                       {t.plural('orgadm.campus.departments', c.departments.length)} · {t.plural('orgadm.campus.courses', c.courseCount)}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex shrink-0 gap-2">
                     {rename}
                     <Button
                       type="button"
@@ -190,7 +190,7 @@ export const CampusPanel: React.FC = () => {
 
             <ul className="space-y-1.5">
               {c.departments.map((d) => (
-                <li key={d.id} className="flex items-center justify-between bg-surface border border-line rounded-xl px-3 py-2 text-xs">
+                <li key={d.id} className="bg-surface border border-line rounded-xl px-3 py-2 text-xs">
                   <InlineRename
                     name={d.name}
                     what="department"
@@ -198,16 +198,19 @@ export const CampusPanel: React.FC = () => {
                     onSave={(name) => act(() => api.patch(`/api/v1/admin/departments/${d.id}`, { name }))}
                   >
                     {(rename) => (
-                      <>
-                        <span className="text-ink">
-                          {d.name} <span className="font-mono text-[10px] text-ink-subtle ml-1">{d.code}</span>
-                        </span>
-                        <span className="flex items-center gap-3">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                        <div className="min-w-0">
+                          <div className="text-ink break-words">
+                            {d.name} <span className="font-mono text-[10px] text-ink-subtle ml-1 whitespace-nowrap">{d.code}</span>
+                          </div>
+                          <div className="text-[11px] text-ink-subtle">{t.plural('orgadm.campus.courses', d.courseCount)}</div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
                           {rename}
-                          <span className="text-[11px] text-ink-subtle">{t.plural('orgadm.campus.courses', d.courseCount)}</span>
-                          <button
+                          <Button
                             type="button"
-                            className="text-ink-subtle hover:text-danger disabled:opacity-50"
+                            variant="ghost"
+                            size="sm"
                             disabled={busy}
                             aria-label={t('orgadm.dept.deleteAria', { name: d.name })}
                             onClick={() =>
@@ -216,9 +219,9 @@ export const CampusPanel: React.FC = () => {
                             }
                           >
                             <Trash2 className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                        </span>
-                      </>
+                          </Button>
+                        </div>
+                      </div>
                     )}
                   </InlineRename>
                 </li>

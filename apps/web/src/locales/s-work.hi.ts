@@ -175,4 +175,13 @@ export const workHi: Record<keyof typeof workEn, string> = {
   'work.verify.expires': 'समाप्ति तिथि',
   'work.verify.expiredLabel': 'समाप्त हुआ',
   'work.verify.numberShort': 'संख्या',
+
+  // Student landing and grade/catalogue additions
+  'work.catalog.backToList': 'सभी पाठ्यक्रम',
+  'work.grades.nothingYet': 'इस पाठ्यक्रम में अभी कोई अंकित कार्य नहीं है। प्रश्नोत्तरी देने या असाइनमेंट जमा करने के बाद वे यहाँ दिखेंगे।',
+  'work.todo.showAll': 'सभी दिखाएँ ({count})',
+  'work.todo.showFewer': 'कम दिखाएँ',
+  'work.todo.nextUp': '{count} में से {shown} दिखाए गए हैं, सबसे ज़रूरी पहले',
+  'work.tutor.blurb':
+    'अपने पाठ्यक्रमों के बारे में कुछ भी पूछें। सहायक आपके पाठ पढ़ता है, चरण-दर-चरण समझाता है और आपसे प्रश्न पूछ सकता है।',
 };

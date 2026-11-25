@@ -61,7 +61,7 @@ export const SetupChecklist: React.FC<{
   };
 
   return (
-    <section className="rounded-3xl border border-brand/40 bg-surface p-6 shadow-xl space-y-4" aria-labelledby="setup-h">
+    <section className="rounded-3xl border border-brand/40 bg-surface p-4 sm:p-6 shadow-xl space-y-4" aria-labelledby="setup-h">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="setup-h" className="font-bold text-base text-ink">

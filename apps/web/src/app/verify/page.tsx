@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
-import { AuthCard, buttonClass, inputClass } from '@/components/AuthCard';
+import { AuthCard, buttonClass, inputClass, labelClass } from '@/components/AuthCard';
 import { useT } from '@/lib/i18n';
 
 interface Verified {
@@ -63,27 +63,52 @@ function Verify() {
         }}
         className="space-y-4"
       >
-        <input
-          className={inputClass}
-          aria-label={t('work.cert.number')}
-          placeholder={t('work.verify.numberPlaceholder')}
-          value={number}
-          onChange={(e) => setNumber(e.target.value)}
-        />
-        <input
-          className={inputClass}
-          aria-label={t('work.verify.orgLabel')}
-          placeholder={t('work.verify.orgPlaceholder')}
-          value={tenant}
-          onChange={(e) => setTenant(e.target.value)}
-        />
-        <button type="submit" disabled={busy || !number.trim()} className={buttonClass}>
+        <div className="space-y-1.5">
+          <label htmlFor="verify-number" className={labelClass}>
+            {t('work.cert.number')}
+          </label>
+          <input
+            id="verify-number"
+            className={inputClass}
+            required
+            maxLength={100}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder="CERT-2026-1A2B3C4D5E"
+            aria-invalid={error === 'notFound' ? true : undefined}
+            aria-describedby={error ? 'verify-error' : undefined}
+            value={number}
+            onChange={(e) => setNumber(e.target.value)}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="verify-org" className={labelClass}>
+            {t('work.verify.orgLabel')}
+          </label>
+          <input
+            id="verify-org"
+            className={inputClass}
+            maxLength={100}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={t('work.verify.orgPlaceholder')}
+            value={tenant}
+            onChange={(e) => setTenant(e.target.value)}
+          />
+        </div>
+        <button type="submit" disabled={busy || !number.trim()} aria-busy={busy} className={buttonClass}>
           {busy ? t('work.verify.checking') : t('work.verify.verify')}
         </button>
       </form>
 
       {error && (
-        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-xs font-semibold text-danger">
+        <p
+          id="verify-error"
+          role="alert"
+          className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-xs font-semibold text-danger"
+        >
           {t(error === 'tooMany' ? 'work.verify.tooMany' : error === 'notFound' ? 'work.verify.notFound' : 'work.verify.failed')}
         </p>
       )}

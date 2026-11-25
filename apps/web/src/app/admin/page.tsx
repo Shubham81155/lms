@@ -81,7 +81,7 @@ export default function AdminDashboard() {
 
   return (
     <AppShell area="admin" activeKey={activeTab} onNavigate={handleNavigateTab} actions={{ lrs: () => setShowLrsStream(true) }}>
-      <main className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-8 space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:p-6 md:p-8 space-y-8">
         <TrialBanner onOpenBilling={() => setActiveTab('billing')} />
         <BillingBanner onOpenBilling={() => setActiveTab('billing')} />
         <DeletionBanner
@@ -141,14 +141,14 @@ export default function AdminDashboard() {
             {[
               {
                 label: t('people.admin.seats'),
-                value: seats ? (seats.quota ? `${seats.used} / ${seats.quota}` : String(seats.used)) : '…',
+                value: seats ? (seats.quota ? `${t.number(seats.used)} / ${t.number(seats.quota)}` : t.number(seats.used)) : '…',
                 sub: seats ? t('people.admin.activeUsers', { count: t.number(usage.data?.data.last30Days.activeUsers ?? 0) }) : '',
                 icon: Users,
                 color: 'text-brand-fg',
               },
               {
                 label: t('people.admin.courses'),
-                value: usage.data ? String(usage.data.data.totals.courses) : '…',
+                value: usage.data ? t.number(usage.data.data.totals.courses) : '…',
                 sub: t.plural('people.admin.enrolments', usage.data?.data.totals.enrollments ?? 0, {
                   count: t.number(usage.data?.data.totals.enrollments ?? 0),
                 }),
@@ -205,16 +205,16 @@ export default function AdminDashboard() {
               }}
             />
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="md:col-span-2 bg-surface border border-line rounded-3xl p-6 shadow-xl">
+              <div className="md:col-span-2 bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
                 <CampusPanel />
               </div>
-              <div id="admin-branding" className="bg-surface border border-line rounded-3xl p-6 shadow-xl scroll-mt-20">
+              <div id="admin-branding" className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl scroll-mt-20">
                 <BrandingPanel />
               </div>
-              <div id="admin-domain" className="md:col-span-3 bg-surface border border-line rounded-3xl p-6 shadow-xl scroll-mt-20">
+              <div id="admin-domain" className="md:col-span-3 bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl scroll-mt-20">
                 <CustomDomainPanel />
               </div>
-              <div id="admin-terms" className="md:col-span-3 bg-surface border border-line rounded-3xl p-6 shadow-xl scroll-mt-20">
+              <div id="admin-terms" className="md:col-span-3 bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl scroll-mt-20">
                 <TermsPanel />
               </div>
             </div>
@@ -232,28 +232,28 @@ export default function AdminDashboard() {
         {activeTab === 'compliance' && (
           <div id="admin-compliance" className="space-y-6 scroll-mt-20">
             <div id="compliance" className="scroll-mt-20" />
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <CompliancePanel />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <DataRequestsPanel />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <ConsentPurposesPanel />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <BreachRegisterPanel />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <GrievanceOfficerPanel />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <PrivacyPanel />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <RetentionPanel />
             </div>
-            <div id="admin-support" className="bg-surface border border-line rounded-3xl p-6 shadow-xl scroll-mt-20">
+            <div id="admin-support" className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl scroll-mt-20">
               <SupportAccessPanel />
             </div>
           </div>
@@ -262,13 +262,13 @@ export default function AdminDashboard() {
         {activeTab === 'sso' && (
           <div id="admin-sso" className="space-y-6 scroll-mt-20">
             <div id="sso" className="scroll-mt-20" />
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <SsoPanel available={!!flags.sso} />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <SamlPanel available={!!flags.sso} />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <ScimPanel available={!!flags.scim} />
             </div>
           </div>
@@ -277,33 +277,33 @@ export default function AdminDashboard() {
         {activeTab === 'platform' && (
           <div id="admin-platform" className="space-y-6 scroll-mt-20">
             <div id="platform" className="scroll-mt-20" />
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <UsagePanel />
             </div>
-            <div id="admin-offboarding" className="bg-surface border border-line rounded-3xl p-6 shadow-xl scroll-mt-20">
+            <div id="admin-offboarding" className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl scroll-mt-20">
               <OffboardingPanel onChanged={() => setOffboardingVersion((v) => v + 1)} />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <FeaturesPanel />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <AiSettingsPanel />
             </div>
-            <div className="bg-surface border border-line rounded-3xl p-6 shadow-xl">
+            <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
               <WebhooksPanel available={!!flags.webhooks} />
             </div>
           </div>
         )}
 
         {activeTab === 'billing' && (
-          <div id="admin-billing" className="bg-surface border border-line rounded-3xl p-6 shadow-xl scroll-mt-20">
+          <div id="admin-billing" className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl scroll-mt-20">
             <div id="billing" className="scroll-mt-20" />
             <BillingPanel />
           </div>
         )}
 
         {activeTab === 'audit' && (
-          <div id="admin-audit" className="bg-surface border border-line rounded-3xl p-6 shadow-xl scroll-mt-20">
+          <div id="admin-audit" className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl scroll-mt-20">
             <div id="audit" className="scroll-mt-20" />
             <AuditLogPanel />
           </div>

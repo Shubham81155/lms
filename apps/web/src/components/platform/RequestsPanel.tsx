@@ -52,7 +52,7 @@ export const RequestsPanel: React.FC<{ onChanged?: () => void; onShowOrganisatio
   const paging = list.data?.pagination;
 
   return (
-    <section className="bg-surface border border-line rounded-3xl p-6 shadow-xl space-y-4" aria-labelledby="requests-h">
+    <section className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl space-y-4" aria-labelledby="requests-h">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="requests-h" className="font-bold text-base text-ink">

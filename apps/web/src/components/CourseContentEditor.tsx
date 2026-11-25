@@ -93,8 +93,8 @@ export const CourseContentEditor: React.FC<{
       aria-label={t('builder.editor.title')}
     >
       <div className="relative flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl">
-        <div className="flex items-center justify-between gap-4 border-b border-line bg-canvas px-6 py-4">
-          <div>
+        <div className="flex flex-wrap items-start gap-3 border-b border-line bg-canvas px-4 py-4 sm:gap-4 sm:px-6">
+          <div className="min-w-0 flex-1">
             <h3 className="text-base font-bold text-ink">{t('builder.editor.title')}</h3>
             <p className="text-xs text-ink-muted">{t('builder.editor.subtitle')}</p>
             {course && (
@@ -111,13 +111,13 @@ export const CourseContentEditor: React.FC<{
               />
             )}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="order-last w-full sm:order-none sm:w-auto">
             <select
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
               aria-label={t('builder.editor.courseSelect')}
               disabled={busy}
-              className="rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
+              className="w-full rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink focus:border-brand focus:outline-none sm:w-auto sm:max-w-xs"
             >
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -125,17 +125,17 @@ export const CourseContentEditor: React.FC<{
                 </option>
               ))}
             </select>
-            <button
-              onClick={onClose}
-              aria-label={t('builder.common.close')}
-              className="rounded-xl p-1 text-ink-muted transition-colors hover:bg-raised hover:text-ink"
-            >
-              <X className="h-5 w-5" />
-            </button>
           </div>
+          <button
+            onClick={onClose}
+            aria-label={t('builder.common.close')}
+            className="shrink-0 rounded-xl p-1 text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-6">
+        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
           {coursesLoading || (courseId && content.isLoading && !content.data) ? (
             <p role="status" className="py-16 text-center text-xs text-ink-muted">
               {t('builder.common.loading')}

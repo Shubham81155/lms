@@ -148,12 +148,12 @@ export const CourseRoster: React.FC<{
       aria-label={t('teach.roster.dialog')}
     >
       <div className="relative flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl">
-        <div className="flex items-center justify-between gap-4 border-b border-line bg-canvas px-6 py-4">
-          <div>
+        <div className="flex flex-wrap items-center gap-3 border-b border-line bg-canvas px-4 py-4 sm:gap-4 sm:px-6">
+          <div className="min-w-0 flex-1">
             <h3 className="text-base font-bold text-ink">{t('teach.roster.title')}</h3>
             <p className="text-xs text-ink-muted">{t('teach.roster.subtitle')}</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="order-last w-full sm:order-none sm:w-auto">
             <select
               value={courseId}
               onChange={(e) => {
@@ -162,7 +162,7 @@ export const CourseRoster: React.FC<{
               }}
               aria-label={t('teach.roster.course')}
               disabled={busy}
-              className="rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
+              className="w-full rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink focus:border-brand focus:outline-none sm:w-auto sm:max-w-xs"
             >
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -170,14 +170,14 @@ export const CourseRoster: React.FC<{
                 </option>
               ))}
             </select>
-            <button
-              onClick={onClose}
-              aria-label={t('teach.roster.close')}
-              className="rounded-xl p-1 text-ink-muted transition-colors hover:bg-raised hover:text-ink"
-            >
-              <X className="h-5 w-5" />
-            </button>
           </div>
+          <button
+            onClick={onClose}
+            aria-label={t('teach.roster.close')}
+            className="shrink-0 rounded-xl p-1 text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">

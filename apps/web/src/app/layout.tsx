@@ -7,6 +7,7 @@ import { BrandingProvider } from '@/context/BrandingContext';
 import { A11yEnhancements } from '@/components/A11yEnhancements';
 import { LocaleProvider } from '@/lib/i18n';
 import { LOCALE_COOKIE, resolveLocale } from '@/lib/i18n-core';
+import { THEME_BOOT_SCRIPT } from '@/lib/theme-boot';
 
 export const metadata: Metadata = {
   title: 'GuruGyan Learning Management System',
@@ -24,8 +25,12 @@ export default async function RootLayout({
     acceptLanguage: (await headers()).get('accept-language'),
   });
   return (
-    <html lang={locale} className="dark">
-      <body className="min-h-screen bg-slate-950 antialiased text-slate-100 transition-colors duration-200">
+    // The boot script may change the class before React hydrates, hence suppressHydrationWarning on <html>.
+    <html lang={locale} className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-canvas antialiased text-ink transition-colors duration-200">
         <LocaleProvider initial={locale}>
           <ThemeProvider>
             <BrandingProvider>

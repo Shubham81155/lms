@@ -146,6 +146,10 @@ export const MyGrades: React.FC<{ onOpenAssignments: (courseId: string) => void 
             </div>
           )}
 
+          {c.assignments.length === 0 && c.quizzes.length === 0 && (
+            <p className="rounded-xl border border-dashed border-line px-3 py-3 text-xs text-ink-muted">{t('work.grades.nothingYet')}</p>
+          )}
+
           {c.quizzes.length > 0 && (
             <div className="space-y-1.5">
               <h4 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-subtle">

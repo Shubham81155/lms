@@ -182,4 +182,12 @@ export const workEn = {
   'work.verify.expires': 'Expires',
   'work.verify.expiredLabel': 'Expired',
   'work.verify.numberShort': 'Number',
+
+  // Student landing and grade/catalogue additions
+  'work.catalog.backToList': 'All courses',
+  'work.grades.nothingYet': 'No graded work in this course yet. Quizzes and assignments will appear here once you take or submit them.',
+  'work.todo.showAll': 'Show all ({count})',
+  'work.todo.showFewer': 'Show fewer',
+  'work.todo.nextUp': 'Showing {shown} of {count}, most urgent first',
+  'work.tutor.blurb': 'Ask about anything in your courses. The tutor reads your lessons, explains step by step and can quiz you.',
 } as const;

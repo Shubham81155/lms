@@ -92,19 +92,23 @@ export const UsagePanel: React.FC = () => {
 
   return (
     <section className="space-y-4" aria-labelledby="usage-heading">
-      <div className="flex items-start justify-between gap-4">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-56">
           <h3 id="usage-heading" className="font-bold text-base text-ink">
             {t('orgadm.usage.title')}
           </h3>
           <p className="text-xs text-ink-muted">
             {u?.seats.quota
-              ? t('orgadm.usage.planQuota', { tier: u.tier, quota: u.seats.quota })
+              ? t('orgadm.usage.planQuota', { tier: u.tier, quota: t.number(u.seats.quota) })
               : t('orgadm.usage.plan', { tier: u?.tier ?? '…' })}
           </p>
         </div>
-        <button className={ghostBtn} onClick={exportData} disabled={exporting}>
-          <Download className="h-3.5 w-3.5 inline mr-1" />
+        <button
+          className={`${ghostBtn} inline-flex shrink-0 items-center gap-1 whitespace-nowrap`}
+          onClick={exportData}
+          disabled={exporting}
+        >
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
           {exporting ? t('orgadm.usage.preparing') : t('orgadm.usage.export')}
         </button>
       </div>
@@ -115,10 +119,13 @@ export const UsagePanel: React.FC = () => {
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
-              [t('orgadm.usage.seatsInUse'), u.seats.quota ? `${u.seats.used} / ${u.seats.quota}` : String(u.seats.used)],
-              [t('orgadm.usage.activeUsers'), String(u.last30Days.activeUsers)],
-              [t('orgadm.usage.courses'), String(u.totals.courses)],
-              [t('orgadm.usage.certificates'), String(u.totals.certificates)],
+              [
+                t('orgadm.usage.seatsInUse'),
+                u.seats.quota ? `${t.number(u.seats.used)} / ${t.number(u.seats.quota)}` : t.number(u.seats.used),
+              ],
+              [t('orgadm.usage.activeUsers'), t.number(u.last30Days.activeUsers)],
+              [t('orgadm.usage.courses'), t.number(u.totals.courses)],
+              [t('orgadm.usage.certificates'), t.number(u.totals.certificates)],
             ].map(([label, value]) => (
               <div key={label} className="bg-canvas border border-line rounded-2xl p-4">
                 <div className="text-[11px] text-ink-subtle">{label}</div>
@@ -137,7 +144,7 @@ export const UsagePanel: React.FC = () => {
                 aria-valuemax={100}
                 aria-label={t('orgadm.usage.seatUsage')}
               >
-                <div className={`h-2 ${pct >= 90 ? 'bg-rose-500' : 'bg-brand-hover'}`} style={{ width: `${pct}%` }} />
+                <div className={`h-2 ${pct >= 90 ? 'bg-danger' : 'bg-brand-hover'}`} style={{ width: `${pct}%` }} />
               </div>
               <div className="text-[11px] text-ink-subtle mt-1">{t.plural('orgadm.usage.remaining', u.seats.remaining ?? 0)}</div>
             </div>
@@ -146,7 +153,7 @@ export const UsagePanel: React.FC = () => {
           <div className="flex flex-wrap gap-2 text-[11px]">
             {Object.entries(u.seats.byRole).map(([role, n]) => (
               <span key={role} className="px-2.5 py-1 rounded-full bg-canvas border border-line text-ink">
-                {t.dyn(`role.${role}`, role.replace(/_/g, ' ').toLowerCase())}: <strong className="text-ink">{n}</strong>
+                {t.dyn(`role.${role}`, role.replace(/_/g, ' ').toLowerCase())}: <strong className="text-ink">{t.number(n)}</strong>
               </span>
             ))}
           </div>
@@ -186,12 +193,12 @@ const Deliveries: React.FC<{ id: string }> = ({ id }) => {
   return (
     <ul className="space-y-1">
       {rows.map((d) => (
-        <li key={d.id} className="flex items-center justify-between text-[11px] font-mono">
+        <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-3 text-[11px] font-mono">
           <span className={d.success ? 'text-success' : 'text-danger'}>
             {d.success ? t('orgadm.hooks.ok') : t('orgadm.hooks.fail')} {d.statusCode ?? '-'} {d.event}
           </span>
           <span className="text-ink-subtle">
-            {new Date(d.createdAt).toLocaleString()}
+            {t.dateTime(d.createdAt)}
             {d.error ? ` · ${d.error}` : ''}
           </span>
         </li>
@@ -301,7 +308,7 @@ export const WebhooksPanel: React.FC<{ available: boolean }> = ({ available }) =
                 <div className="text-xs font-semibold text-ink break-all">{ep.url}</div>
                 <div className="text-[11px] text-ink-subtle">{ep.events.join(', ')}</div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button className={ghostBtn} onClick={() => test(ep)} disabled={busy}>
                   <Send className="h-3 w-3 inline mr-1" />
                   {t('orgadm.hooks.sendTest')}

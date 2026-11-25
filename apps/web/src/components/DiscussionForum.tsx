@@ -95,13 +95,13 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({ courseCode, co
     >
       <div className="relative bg-surface border border-line rounded-3xl w-full max-w-6xl h-[88vh] flex flex-col overflow-hidden shadow-2xl">
         {/* Top Header */}
-        <div className="bg-canvas border-b border-line px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-2xl bg-brand/20 border border-brand/30 flex items-center justify-center text-brand-fg">
+        <div className="bg-canvas border-b border-line px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="hidden sm:flex h-9 w-9 shrink-0 rounded-2xl bg-brand/20 border border-brand/30 items-center justify-center text-brand-fg">
               <MessageSquare className="h-5 w-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h3 id="forum-h" className="font-bold text-base text-ink">
                   {t('community.forum.title')}
                 </h3>
@@ -124,11 +124,11 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({ courseCode, co
                   </span>
                 )}
               </div>
-              <p className="text-xs text-ink-muted">{t('community.forum.subtitle')}</p>
+              <p className="hidden sm:block text-xs text-ink-muted">{t('community.forum.subtitle')}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {isStaff && (
               <button
                 onClick={() => {
@@ -137,23 +137,23 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({ courseCode, co
                 }}
                 className="px-3 py-2 bg-surface hover:bg-raised border border-line text-ink rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
               >
-                <Flag className="h-3.5 w-3.5 text-danger" />
-                <span>{t('community.forum.reports', { count: t.number(queue.flags.length) })}</span>
+                <Flag className="h-3.5 w-3.5 text-danger" aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">{t('community.forum.reports', { count: t.number(queue.flags.length) })}</span>
               </button>
             )}
             {!readOnly && (
               <button
                 onClick={() => setShowNewThreadModal(true)}
-                className="px-4 py-2 bg-brand hover:bg-brand-hover text-on-brand rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-brand/20 transition-all"
+                className="px-3 sm:px-4 py-2 bg-brand hover:bg-brand-hover text-on-brand rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-brand/20 transition-all"
               >
-                <Plus className="h-4 w-4" />
-                <span>{t('community.forum.ask')}</span>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">{t('community.forum.ask')}</span>
               </button>
             )}
             <button
               onClick={onClose}
               aria-label={t('common.close')}
-              className="p-1 rounded-xl hover:bg-raised text-ink-muted hover:text-ink transition-colors"
+              className="shrink-0 p-1 rounded-xl hover:bg-raised text-ink-muted hover:text-ink transition-colors"
             >
               <X className="h-5 w-5" />
             </button>

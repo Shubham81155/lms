@@ -3,14 +3,14 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Lock, Mail, ArrowRight, ArrowLeft, AlertCircle, KeyRound, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, ArrowRight, AlertCircle, KeyRound, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { BrandLogo } from '@/components/BrandLogo';
+import { MAIN_ID, PublicHeader } from '@/components/public/PublicHeader';
+import { PublicFooter } from '@/components/public/PublicFooter';
 import { api, ApiError } from '@/lib/api';
 import { isOwnSubdomain } from '@/lib/org-address';
 import { safeNextPath } from '@/lib/safe-redirect';
-import { LanguageSwitcher, useT } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
 
 // Error codes the API puts in /login?error= after a failed single sign-on round trip (messages: login.error.<code>).
 const SSO_ERROR_CODES = ['sso_failed', 'sso_unavailable'] as const;
@@ -102,32 +102,12 @@ function LoginForm() {
       />
       <div aria-hidden="true" className="absolute bottom-0 right-0 h-[300px] w-[300px] rounded-full bg-accent/10 blur-3xl" />
 
-      {/* Top Header */}
-      <header className="relative border-b border-line bg-canvas/80 backdrop-blur-md px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-brand-fg transition-colors p-1.5 -ml-1.5 rounded-lg hover:bg-raised"
-              title={t('common.backToHome')}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('common.backToHome')}</span>
-            </Link>
-            <div className="h-4 w-px bg-line hidden sm:block" />
-            <BrandLogo />
-          </div>
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+      <PublicHeader back />
 
       {/* Main Login Box */}
-      <main className="relative flex-1 flex flex-col items-center justify-center p-6">
+      <main id={MAIN_ID} className="relative flex-1 flex flex-col items-center justify-center px-4 py-8 sm:p-6">
         <div className="w-full max-w-md space-y-3">
-          <div className="w-full bg-surface border border-line rounded-3xl p-8 space-y-6 shadow-2xl shadow-black/20">
+          <div className="w-full bg-surface border border-line rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl shadow-black/20">
             <div className="text-center space-y-2">
               <div className="mx-auto h-11 w-11 rounded-2xl bg-brand/10 border border-brand/20 text-brand-fg flex items-center justify-center">
                 <Lock className="h-5 w-5" />
@@ -141,7 +121,7 @@ function LoginForm() {
                 role="status"
                 className="p-3.5 bg-accent/10 border border-accent/30 rounded-2xl flex items-start gap-2.5 text-xs text-ink"
               >
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-accent" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-accent" aria-hidden="true" />
                 <span>
                   {t('login.noOrganisationBefore')}{' '}
                   <Link href="/find-organisation" className="font-semibold text-brand-fg hover:underline underline-offset-2">
@@ -157,7 +137,7 @@ function LoginForm() {
                 role="status"
                 className="p-3.5 bg-danger/10 border border-danger/30 rounded-2xl flex items-start gap-2.5 text-xs text-danger"
               >
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{t('login.suspended')}</span>
               </div>
             )}
@@ -165,10 +145,11 @@ function LoginForm() {
             {/* Error Banner */}
             {errorMsg && (
               <div
+                id="login-error"
                 role="alert"
                 className="p-3.5 bg-danger/10 border border-danger/30 rounded-2xl flex items-start gap-2.5 text-xs text-danger animate-fadeIn"
               >
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{errorMsg}</span>
               </div>
             )}
@@ -180,16 +161,23 @@ function LoginForm() {
                   {t('login.email')}
                 </label>
                 <div className="relative">
-                  <Mail className="h-4 w-4 text-ink-subtle absolute left-3.5 top-3" />
+                  <Mail
+                    className="h-4 w-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
                     id="login-email"
                     type="email"
                     required
+                    inputMode="email"
                     autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    aria-describedby={errorMsg ? 'login-error' : undefined}
                     placeholder={t('common.emailPlaceholder')}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-canvas border border-line rounded-xl pl-10 pr-4 py-2.5 text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors"
+                    className="w-full bg-canvas border border-line rounded-xl pl-10 pr-4 py-2.5 text-base sm:text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 aria-[invalid=true]:border-danger transition-colors"
                   />
                 </div>
               </div>
@@ -204,16 +192,20 @@ function LoginForm() {
                   </Link>
                 </div>
                 <div className="relative">
-                  <Lock className="h-4 w-4 text-ink-subtle absolute left-3.5 top-3" />
+                  <Lock
+                    className="h-4 w-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
                     id="login-password"
                     type="password"
                     required
                     autoComplete="current-password"
+                    aria-describedby={errorMsg ? 'login-error' : undefined}
                     placeholder="••••••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-canvas border border-line rounded-xl pl-10 pr-4 py-2.5 text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors"
+                    className="w-full bg-canvas border border-line rounded-xl pl-10 pr-4 py-2.5 text-base sm:text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 aria-[invalid=true]:border-danger transition-colors"
                   />
                 </div>
               </div>
@@ -224,22 +216,31 @@ function LoginForm() {
                     {t('login.mfaCode')}
                   </label>
                   <div className="relative">
-                    <ShieldCheck className="h-4 w-4 text-ink-subtle absolute left-3.5 top-3" />
+                    <ShieldCheck
+                      className="h-4 w-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
                     <input
                       id="mfa-code"
                       type="text"
                       inputMode="numeric"
                       autoComplete="one-time-code"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      aria-invalid={errorMsg ? true : undefined}
+                      aria-describedby={errorMsg ? 'mfa-help login-error' : 'mfa-help'}
                       autoFocus
                       required
                       maxLength={32}
                       placeholder={t('login.mfaPlaceholder')}
                       value={mfaCode}
                       onChange={(e) => setMfaCode(e.target.value)}
-                      className="w-full bg-canvas border border-line rounded-xl pl-10 pr-4 py-2.5 text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors"
+                      className="w-full bg-canvas border border-line rounded-xl pl-10 pr-4 py-2.5 text-base sm:text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 aria-[invalid=true]:border-danger transition-colors"
                     />
                   </div>
-                  <p className="text-[11px] text-ink-subtle">{t('login.mfaHelp')}</p>
+                  <p id="mfa-help" className="text-[11px] text-ink-subtle">
+                    {t('login.mfaHelp')}
+                  </p>
                 </div>
               )}
 
@@ -258,14 +259,15 @@ function LoginForm() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3 bg-brand hover:bg-brand-hover disabled:opacity-50 text-on-brand rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-brand/25 transition-all"
+                aria-busy={isSubmitting}
+                className="w-full py-3 bg-brand hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed text-on-brand rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-brand/25 transition-all"
               >
                 {isSubmitting ? (
                   <span>{t('login.submitting')}</span>
                 ) : (
                   <>
                     <span>{t('login.submit')}</span>
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </>
                 )}
               </button>
@@ -290,7 +292,7 @@ function LoginForm() {
                       href={m.href}
                       className="w-full py-3 bg-canvas hover:bg-raised border border-line text-ink rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all"
                     >
-                      <KeyRound className="h-4 w-4 text-brand-fg" />
+                      <KeyRound className="h-4 w-4 text-brand-fg" aria-hidden="true" />
                       <span>{m.label}</span>
                     </a>
                   ))}
@@ -311,15 +313,11 @@ function LoginForm() {
                   </Link>
                 </p>
               )}
-              <p>
-                <Link href="/privacy" className="text-ink-muted hover:text-ink hover:underline underline-offset-2">
-                  Privacy notice
-                </Link>
-              </p>
             </div>
           </div>
         </div>
       </main>
+      <PublicFooter />
     </div>
   );
 }

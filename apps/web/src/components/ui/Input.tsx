@@ -3,9 +3,10 @@ import clsx from 'clsx';
 
 export type InputSize = 'md' | 'lg';
 
+// 16px below `sm`: iOS zooms the page into any focused field whose text is smaller than that.
 const SIZE_CLASSES: Record<InputSize, string> = {
-  md: 'px-3 py-2 text-xs',
-  lg: 'px-3.5 py-2.5 text-xs focus:ring-2 focus:ring-brand/20 transition-colors',
+  md: 'px-3 py-2 text-base sm:text-xs',
+  lg: 'px-3.5 py-2.5 text-base sm:text-xs focus:ring-2 focus:ring-brand/20 transition-colors',
 };
 
 export const inputBaseClass =

@@ -42,7 +42,7 @@ export const SupportPassesPanel: React.FC = () => {
   };
 
   return (
-    <section className="space-y-3 rounded-3xl border border-line bg-surface p-6 shadow-xl" aria-labelledby="support-passes-h">
+    <section className="space-y-3 rounded-3xl border border-line bg-surface p-4 sm:p-6 shadow-xl" aria-labelledby="support-passes-h">
       <div className="flex items-center justify-between gap-3">
         <h2 id="support-passes-h" className="flex items-center gap-2 font-bold text-base text-ink">
           <LifeBuoy className="h-4 w-4 text-accent" aria-hidden="true" />

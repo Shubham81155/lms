@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { api, ApiError } from '@/lib/api';
-import { AuthCard, buttonClass, inputClass } from '@/components/AuthCard';
+import { AuthCard, buttonClass, errorClass, inputClass, labelClass } from '@/components/AuthCard';
 import { useT } from '@/lib/i18n';
 
 export default function ForgotPasswordPage() {
@@ -30,25 +30,38 @@ export default function ForgotPasswordPage() {
   return (
     <AuthCard title={t('flow.forgot.title')} subtitle={t('flow.forgot.subtitle')}>
       {message ? (
-        <p className="text-xs text-success bg-success/10 border border-success/25 rounded-2xl p-3.5">{message}</p>
+        <p role="status" className="text-xs text-success bg-success/10 border border-success/25 rounded-2xl p-3.5">
+          {message}
+        </p>
       ) : (
         <form onSubmit={submit} className="space-y-4">
           {error && (
-            <p role="alert" className="text-xs text-danger">
+            <p id="forgot-error" role="alert" className={errorClass}>
               {error === 'generic' ? t('flow.forgot.generic') : error.text}
             </p>
           )}
-          <input
-            type="email"
-            aria-label={t('flow.forgot.email')}
-            required
-            autoComplete="email"
-            placeholder="name@university.edu"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={inputClass}
-          />
-          <button type="submit" disabled={busy} className={buttonClass}>
+          <div className="space-y-1.5">
+            <label htmlFor="forgot-email" className={labelClass}>
+              {t('flow.forgot.email')}
+            </label>
+            <input
+              id="forgot-email"
+              type="email"
+              inputMode="email"
+              required
+              maxLength={254}
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder={t('common.emailPlaceholder')}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'forgot-error' : undefined}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <button type="submit" disabled={busy} aria-busy={busy} className={buttonClass}>
             {busy ? t('flow.forgot.sending') : t('flow.forgot.send')}
           </button>
         </form>

@@ -170,32 +170,37 @@ export const LiveClasses: React.FC<{
       aria-label={t('teach.live.title')}
     >
       <div className="bg-surface border border-line rounded-3xl w-full max-w-4xl h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-        <div className="bg-canvas border-b border-line px-6 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-2xl bg-danger/20 border border-danger/30 flex items-center justify-center text-danger">
+        <div className="bg-canvas border-b border-line px-4 sm:px-6 py-4 flex flex-wrap items-center gap-3 sm:gap-4">
+          <div className="flex flex-1 min-w-0 items-center gap-3">
+            <div className="h-9 w-9 shrink-0 rounded-2xl bg-danger/20 border border-danger/30 flex items-center justify-center text-danger">
               <Radio className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="font-bold text-base text-ink">{t('teach.live.title')}</h3>
               <p className="text-xs text-ink-muted">{t('teach.live.subtitle')}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <select className={input} aria-label={t('teach.live.course')} value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+          <div className="order-last w-full sm:order-none sm:w-auto">
+            <select
+              className={`${input} w-full sm:w-auto sm:max-w-xs`}
+              aria-label={t('teach.live.course')}
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+            >
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.code} · {c.title}
                 </option>
               ))}
             </select>
-            <button
-              onClick={onClose}
-              aria-label={t('teach.live.close')}
-              className="p-1 rounded-xl hover:bg-raised text-ink-muted hover:text-ink"
-            >
-              <X className="h-5 w-5" />
-            </button>
           </div>
+          <button
+            onClick={onClose}
+            aria-label={t('teach.live.close')}
+            className="shrink-0 p-1 rounded-xl hover:bg-raised text-ink-muted hover:text-ink"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">

@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
-import { AuthCard, buttonClass, inputClass } from '@/components/AuthCard';
+import { AuthCard, buttonClass, errorClass, hintClass, inputClass, labelClass } from '@/components/AuthCard';
 import { orgLoginUrl } from '@/lib/org-address';
 import { useT } from '@/lib/i18n';
 
@@ -85,7 +85,7 @@ function ResetForm() {
       ) : (
         <form onSubmit={submit} className="space-y-4">
           {error && (
-            <p role="alert" className="text-xs text-danger">
+            <p id="reset-error" role="alert" className={errorClass}>
               {error === 'short'
                 ? t('flow.reset.tooShort', { min: MIN_LENGTH })
                 : error === 'mismatch'
@@ -95,27 +95,42 @@ function ResetForm() {
                     : error.text}
             </p>
           )}
-          <input
-            type="password"
-            required
-            autoComplete="new-password"
-            aria-label={t('flow.reset.newPassword')}
-            placeholder={t('flow.reset.newPassword')}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={inputClass}
-          />
-          <input
-            type="password"
-            required
-            autoComplete="new-password"
-            aria-label={t('flow.reset.confirmPassword')}
-            placeholder={t('flow.reset.confirmPassword')}
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            className={inputClass}
-          />
-          <button type="submit" disabled={busy} className={buttonClass}>
+          <div className="space-y-1.5">
+            <label htmlFor="reset-password" className={labelClass}>
+              {t('flow.reset.newPassword')}
+            </label>
+            <input
+              id="reset-password"
+              type="password"
+              required
+              autoComplete="new-password"
+              aria-invalid={error === 'short' ? true : undefined}
+              aria-describedby={error ? 'reset-password-hint reset-error' : 'reset-password-hint'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={inputClass}
+            />
+            <p id="reset-password-hint" className={hintClass}>
+              {t('flow.reset.tooShort', { min: MIN_LENGTH })}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="reset-confirm" className={labelClass}>
+              {t('flow.reset.confirmPassword')}
+            </label>
+            <input
+              id="reset-confirm"
+              type="password"
+              required
+              autoComplete="new-password"
+              aria-invalid={error === 'mismatch' ? true : undefined}
+              aria-describedby={error ? 'reset-error' : undefined}
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <button type="submit" disabled={busy} aria-busy={busy} className={buttonClass}>
             {busy ? t('flow.reset.saving') : invited ? t('flow.reset.activate') : t('flow.reset.update')}
           </button>
         </form>

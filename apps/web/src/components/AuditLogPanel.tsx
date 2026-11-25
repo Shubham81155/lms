@@ -5,6 +5,7 @@ import { Download, ChevronDown, ChevronRight } from 'lucide-react';
 import { downloadFile, errorMessage, useApiData } from '@/hooks/useApiData';
 import { useT } from '@/lib/i18n';
 import { formatIpAddress } from '@/lib/ip';
+import { CellLabel, stackTable as st } from '@/components/admin/stackTable';
 
 interface AuditEntry {
   id: string;
@@ -24,7 +25,8 @@ interface Filters {
   endDate: string;
 }
 
-const field = 'bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-brand';
+const field =
+  'w-full sm:w-auto bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-brand';
 const EMPTY: Filters = { action: '', actor: '', startDate: '', endDate: '' };
 const PAGE = 50;
 
@@ -89,15 +91,15 @@ export const AuditLogPanel: React.FC = () => {
         <button
           onClick={exportCsv}
           disabled={exporting}
-          className="px-3 py-1.5 bg-surface hover:bg-raised border border-line text-ink rounded-lg text-[11px] font-semibold disabled:opacity-50 flex items-center gap-1.5"
+          className="px-3 py-1.5 bg-surface hover:bg-raised border border-line text-ink rounded-lg text-[11px] font-semibold disabled:opacity-50 flex shrink-0 items-center gap-1.5 whitespace-nowrap"
         >
-          <Download className="h-3.5 w-3.5" />
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
           {exporting ? t('ident.audit.exporting') : t('ident.audit.export')}
         </button>
       </div>
 
       <form role="search" onSubmit={apply} className="flex flex-wrap items-end gap-2">
-        <label className="space-y-1 text-[11px] text-ink-muted">
+        <label className="min-w-0 flex-1 basis-36 space-y-1 text-[11px] text-ink-muted sm:flex-none sm:basis-auto">
           <span className="block">{t('ident.audit.action')}</span>
           <select className={field} value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })}>
             <option value="">{t('ident.audit.allActions')}</option>
@@ -108,7 +110,7 @@ export const AuditLogPanel: React.FC = () => {
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-[11px] text-ink-muted">
+        <label className="min-w-0 flex-1 basis-36 space-y-1 text-[11px] text-ink-muted sm:flex-none sm:basis-auto">
           <span className="block">{t('ident.audit.person')}</span>
           <input
             className={field}
@@ -118,7 +120,7 @@ export const AuditLogPanel: React.FC = () => {
             maxLength={254}
           />
         </label>
-        <label className="space-y-1 text-[11px] text-ink-muted">
+        <label className="min-w-0 flex-1 basis-36 space-y-1 text-[11px] text-ink-muted sm:flex-none sm:basis-auto">
           <span className="block">{t('ident.audit.from')}</span>
           <input
             type="date"
@@ -127,7 +129,7 @@ export const AuditLogPanel: React.FC = () => {
             onChange={(e) => setDraft({ ...draft, startDate: e.target.value })}
           />
         </label>
-        <label className="space-y-1 text-[11px] text-ink-muted">
+        <label className="min-w-0 flex-1 basis-36 space-y-1 text-[11px] text-ink-muted sm:flex-none sm:basis-auto">
           <span className="block">{t('ident.audit.to')}</span>
           <input type="date" className={field} value={draft.endDate} onChange={(e) => setDraft({ ...draft, endDate: e.target.value })} />
         </label>
@@ -156,8 +158,8 @@ export const AuditLogPanel: React.FC = () => {
       )}
 
       <div className="overflow-x-auto rounded-2xl border border-line">
-        <table className="w-full text-xs">
-          <thead className="bg-canvas text-left text-ink-subtle">
+        <table className={st.table}>
+          <thead className={`${st.thead} bg-canvas text-left text-ink-subtle`}>
             <tr>
               <th className="px-3 py-2 font-semibold w-6" aria-label={t('ident.audit.details')} />
               <th className="px-3 py-2 font-semibold">{t('ident.audit.when')}</th>
@@ -167,17 +169,17 @@ export const AuditLogPanel: React.FC = () => {
               <th className="px-3 py-2 font-semibold">{t('ident.audit.ip')}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className={st.tbody}>
             {logs.isLoading && (
-              <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-ink-subtle">
+              <tr className={st.tr}>
+                <td colSpan={6} className={`${st.block} px-3 py-6 text-center text-ink-subtle`}>
                   {t('ident.audit.loading')}
                 </td>
               </tr>
             )}
             {!logs.isLoading && logs.data?.data.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-ink-subtle">
+              <tr className={st.tr}>
+                <td colSpan={6} className={`${st.block} px-3 py-6 text-center text-ink-subtle`}>
                   {t('ident.audit.empty')}
                 </td>
               </tr>
@@ -186,8 +188,8 @@ export const AuditLogPanel: React.FC = () => {
               const open = expanded === l.id;
               return (
                 <React.Fragment key={l.id}>
-                  <tr className="border-t border-line align-top">
-                    <td className="px-3 py-2">
+                  <tr className={`${st.tr} align-top`}>
+                    <td className="float-right px-3 pt-1 md:float-none md:table-cell md:py-2">
                       {l.diffJson ? (
                         <button
                           onClick={() => setExpanded(open ? null : l.id)}
@@ -199,36 +201,46 @@ export const AuditLogPanel: React.FC = () => {
                         </button>
                       ) : null}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-ink">
+                    <td className={`${st.block} px-3 py-1 md:py-2 whitespace-nowrap font-semibold md:font-normal text-ink`}>
                       {t.date(l.createdAt, { dateStyle: 'medium', timeStyle: 'medium', timeZone: undefined })}
                     </td>
-                    <td className="px-3 py-2 font-mono text-ink">{l.action}</td>
-                    <td className="px-3 py-2 text-ink-muted">
-                      {l.resourceType.toLowerCase()}
-                      {l.resourceId ? <span className="block font-mono text-[10px] text-ink-subtle">{l.resourceId}</span> : null}
+                    <td className={`${st.cell} px-3 py-1 md:py-2 font-mono text-ink`}>
+                      <CellLabel>{t('ident.audit.action')}</CellLabel>
+                      <span className="break-all text-right md:text-left">{l.action}</span>
                     </td>
-                    <td className="px-3 py-2 text-ink">
+                    <td className={`${st.cell} px-3 py-1 md:py-2 text-ink-muted`}>
+                      <CellLabel>{t('ident.audit.resource')}</CellLabel>
+                      <span className="min-w-0 text-right md:text-left">
+                        {l.resourceType.toLowerCase()}
+                        {l.resourceId ? (
+                          <span className="block break-all font-mono text-[10px] text-ink-subtle">{l.resourceId}</span>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td className={`${st.cell} px-3 py-1 md:py-2 text-ink`}>
+                      <CellLabel>{t('ident.audit.personCol')}</CellLabel>
                       {l.user ? (
-                        <>
+                        <span className="min-w-0 break-all text-right md:text-left">
                           {l.user.email}
                           <span className="block text-[10px] text-ink-subtle">
                             {t.dyn(`role.${l.user.role}`, l.user.role.replace(/_/g, ' ').toLowerCase())}
                           </span>
-                        </>
+                        </span>
                       ) : (
                         <span className="text-ink-subtle">{t('ident.audit.system')}</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 font-mono text-ink-muted whitespace-nowrap">
+                    <td className={`${st.cell} px-3 py-1 md:py-2 font-mono text-ink-muted whitespace-nowrap`}>
+                      <CellLabel>{t('ident.audit.ip')}</CellLabel>
                       {(() => {
                         const { display, isLocal } = formatIpAddress(l.ipAddress);
                         if (display === '—') return <span className="text-ink-subtle">—</span>;
                         return (
-                          <span className="inline-flex items-center gap-1.5" title={isLocal ? 'Localhost (127.0.0.1)' : display}>
+                          <span className="inline-flex items-center gap-1.5" title={isLocal ? t('ident.audit.localhostTitle') : display}>
                             <span>{display}</span>
                             {isLocal && (
                               <span className="rounded bg-brand/10 px-1.5 py-0.5 text-[10px] font-sans font-medium text-brand-fg">
-                                Localhost
+                                {t('ident.audit.localhost')}
                               </span>
                             )}
                           </span>
@@ -237,9 +249,9 @@ export const AuditLogPanel: React.FC = () => {
                     </td>
                   </tr>
                   {open && (
-                    <tr className="bg-canvas">
-                      <td />
-                      <td colSpan={5} className="px-3 py-2">
+                    <tr className={`${st.tr} bg-canvas`}>
+                      <td className="hidden md:table-cell" />
+                      <td colSpan={5} className={`${st.block} px-3 py-2`}>
                         <pre className="whitespace-pre-wrap break-all font-mono text-[11px] text-ink">
                           {JSON.stringify(l.diffJson, null, 2)}
                         </pre>
@@ -253,7 +265,7 @@ export const AuditLogPanel: React.FC = () => {
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-ink-muted">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <span>{t.plural('ident.audit.entries', total)}</span>
         <div className="flex items-center gap-2">
           <button

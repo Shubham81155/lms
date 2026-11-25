@@ -101,26 +101,29 @@ export const AcademicCalendar: React.FC<AcademicCalendarProps> = ({ onClose, onS
     >
       <div className="bg-surface border border-line rounded-3xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="bg-canvas border-b border-line px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-2xl bg-brand/20 border border-brand/30 flex items-center justify-center text-brand-fg">
+        <div className="bg-canvas border-b border-line px-4 sm:px-6 py-4 flex items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 shrink-0 rounded-2xl bg-brand/20 border border-brand/30 flex items-center justify-center text-brand-fg">
               <CalendarIcon className="h-5 w-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base text-ink">{t('community.calendar.title')}</h3>
-              </div>
-              <p className="text-xs text-ink-muted">{t('community.calendar.subtitle')}</p>
+            <div className="min-w-0">
+              <h3 className="font-bold text-base text-ink leading-snug">{t('community.calendar.title')}</h3>
+              <p className="hidden sm:block text-xs text-ink-muted">{t('community.calendar.subtitle')}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               onClick={handleExportIcal}
-              className="px-3.5 py-1.5 bg-surface hover:bg-raised border border-line text-ink rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              aria-label={t('community.calendar.export')}
+              title={t('community.calendar.export')}
+              className="px-2.5 sm:px-3.5 py-1.5 whitespace-nowrap bg-surface hover:bg-raised border border-line text-ink rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
             >
               <Download className="h-3.5 w-3.5 text-brand-fg" />
-              <span>{t('community.calendar.export')}</span>
+              <span className="hidden sm:inline">{t('community.calendar.export')}</span>
+              <span className="sm:hidden" aria-hidden="true">
+                .ics
+              </span>
             </button>
             <button
               onClick={onClose}
@@ -167,17 +170,17 @@ export const AcademicCalendar: React.FC<AcademicCalendarProps> = ({ onClose, onS
         )}
 
         {/* Main Body */}
-        <div className="flex-1 p-6 overflow-y-auto space-y-6">
+        <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6">
           {/* View Toggles */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-sm font-bold text-ink">{t('community.calendar.itinerary')}</span>
               <span className="text-xs text-ink-muted">
                 ({t.plural('community.calendar.events', events.length, { count: t.number(events.length) })})
               </span>
             </div>
 
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               <span className="flex items-center gap-1.5 text-ink-muted">
                 <span className="h-2 w-2 rounded-full bg-rose-500" />
                 <span>{t('community.calendar.legendExams')}</span>

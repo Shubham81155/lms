@@ -41,47 +41,53 @@ export const CourseGradebook: React.FC<{
       aria-label={t('grading.gb.title')}
     >
       <div className="bg-surface border border-line rounded-3xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-        <div className="bg-canvas border-b border-line px-6 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-2xl bg-success/20 border border-success/30 flex items-center justify-center text-success">
+        <div className="bg-canvas border-b border-line px-4 sm:px-6 py-4 flex flex-wrap items-center gap-3 sm:gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="hidden sm:flex h-9 w-9 shrink-0 rounded-2xl bg-success/20 border border-success/30 items-center justify-center text-success">
               <CheckCircle2 className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="font-bold text-base text-ink">{t('grading.gb.title')}</h3>
               <p className="text-xs text-ink-muted">{t('grading.gb.subtitle')}</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <select className={inputClass} aria-label={t('grading.course')} value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+          <div className="order-last w-full sm:order-none sm:w-auto">
+            <select
+              className={`${inputClass} w-full sm:w-auto sm:max-w-xs`}
+              aria-label={t('grading.course')}
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+            >
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.code} · {c.title}
                 </option>
               ))}
             </select>
-            <button
-              onClick={onClose}
-              aria-label={t('grading.close')}
-              className="p-1 rounded-xl hover:bg-raised text-ink-muted hover:text-ink"
-            >
-              <X className="h-5 w-5" />
-            </button>
           </div>
+          <button
+            onClick={onClose}
+            aria-label={t('grading.close')}
+            className="shrink-0 p-1 rounded-xl hover:bg-raised text-ink-muted hover:text-ink"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
-        <div className="bg-canvas/60 border-b border-line px-6 py-2.5 flex gap-2">
+        <div className="bg-canvas/60 border-b border-line px-4 sm:px-6 py-2.5 flex gap-2 overflow-x-auto">
           {(['grades', 'grid', 'scorm', 'setup'] as const).map((id) => (
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold ${tab === id ? 'bg-brand text-on-brand' : 'text-ink-muted hover:bg-surface'}`}
+              aria-pressed={tab === id}
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold ${tab === id ? 'bg-brand text-on-brand' : 'text-ink-muted hover:bg-surface'}`}
             >
               {t(`grading.gb.tab.${id}`)}
             </button>
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {isLoading ? (
             <div className="text-xs text-ink-subtle">{t('grading.gb.loadingCourses')}</div>
           ) : !course ? (

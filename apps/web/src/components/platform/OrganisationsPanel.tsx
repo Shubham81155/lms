@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useAction, useApiData } from '@/hooks/useApiData';
 import { Banner } from '@/components/admin/IdentityPanels';
+import { CellLabel, stackTable as st } from '@/components/admin/stackTable';
 import { FEATURE_LABELS } from '@/components/admin/PlatformPanels';
 import { CustomDomainEditor } from '@/components/admin/CustomDomainPanel';
 import { TrialControls, TrialDaysField, parseTrialDays } from '@/components/platform/TrialControls';
@@ -90,7 +91,7 @@ export const OrganisationsPanel: React.FC<{
     });
 
   return (
-    <section className="bg-surface border border-line rounded-3xl p-6 shadow-xl space-y-4" aria-labelledby="orgs-h">
+    <section className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl space-y-4" aria-labelledby="orgs-h">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="orgs-h" className="font-bold text-base text-ink">
@@ -130,8 +131,8 @@ export const OrganisationsPanel: React.FC<{
 
       {orgs.length > 0 && (
         <div className="overflow-x-auto rounded-2xl border border-line">
-          <table className="w-full min-w-[860px] text-left text-xs">
-            <thead className="bg-canvas text-[11px] uppercase tracking-wider text-ink-subtle">
+          <table className={`${st.table} md:min-w-[860px]`}>
+            <thead className={`${st.thead} bg-canvas text-[11px] uppercase tracking-wider text-ink-subtle`}>
               <tr>
                 <th scope="col" className="px-3 py-2.5 font-semibold">
                   {t('operator.orgs.col.org')}
@@ -153,14 +154,14 @@ export const OrganisationsPanel: React.FC<{
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className={st.tbody}>
               {orgs.map((o) => {
                 const own = o.id === ownTenantId;
                 const focused = o.id === focusId;
                 return (
                   <React.Fragment key={o.id}>
-                    <tr ref={focused ? focusRef : undefined} className={`align-top ${focused ? 'bg-brand/10' : ''}`}>
-                      <td className="px-3 py-3">
+                    <tr ref={focused ? focusRef : undefined} className={`${st.tr} align-top ${focused ? 'bg-brand/10' : ''}`}>
+                      <td className={`${st.block} px-3 py-1.5 md:py-3`}>
                         <div className="font-semibold text-ink">
                           {o.name}
                           {own && <span className="ml-1 text-[10px] font-normal text-ink-subtle">{t('operator.orgs.own')}</span>}
@@ -177,26 +178,30 @@ export const OrganisationsPanel: React.FC<{
                           </div>
                         )}
                       </td>
-                      <td className="px-3 py-3">
-                        <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${STATUS_STYLE[o.status] ?? STATUS_STYLE.ARCHIVED}`}
-                        >
-                          {t.dyn(`operator.status.${o.status}`, o.status.toLowerCase())}
-                        </span>
-                        {!own && (
-                          <TrialControls
-                            org={o}
-                            onChanged={async (_o, text) => {
-                              setDone(text);
-                              await reload();
-                            }}
-                          />
-                        )}
-                        {deletions.get(o.id) && (
-                          <DeletionBadge scheduledAt={deletions.get(o.id)!.scheduledAt} byOperator={deletions.get(o.id)!.byOperator} />
-                        )}
+                      <td className={`${st.cell} px-3 py-1 md:py-3`}>
+                        <CellLabel>{t('operator.orgs.col.status')}</CellLabel>
+                        <div className="flex flex-col items-end md:items-start">
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${STATUS_STYLE[o.status] ?? STATUS_STYLE.ARCHIVED}`}
+                          >
+                            {t.dyn(`operator.status.${o.status}`, o.status.toLowerCase())}
+                          </span>
+                          {!own && (
+                            <TrialControls
+                              org={o}
+                              onChanged={async (_o, text) => {
+                                setDone(text);
+                                await reload();
+                              }}
+                            />
+                          )}
+                          {deletions.get(o.id) && (
+                            <DeletionBadge scheduledAt={deletions.get(o.id)!.scheduledAt} byOperator={deletions.get(o.id)!.byOperator} />
+                          )}
+                        </div>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className={`${st.cell} items-center px-3 py-1 md:py-3`}>
+                        <CellLabel>{t('operator.orgs.col.plan')}</CellLabel>
                         <select
                           aria-label={t('operator.orgs.planAria', { name: o.name })}
                           value={o.tier}
@@ -211,7 +216,8 @@ export const OrganisationsPanel: React.FC<{
                           ))}
                         </select>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className={`${st.cell} items-center px-3 py-1 md:py-3`}>
+                        <CellLabel>{t('operator.orgs.col.seats')}</CellLabel>
                         <form
                           className="flex items-center gap-1.5"
                           onSubmit={(e) => {
@@ -220,7 +226,7 @@ export const OrganisationsPanel: React.FC<{
                             patch(o.id, { seatQuota: v === '' ? null : Number(v) });
                           }}
                         >
-                          <span className="whitespace-nowrap text-ink">{o.seatsUsed} /</span>
+                          <span className="whitespace-nowrap text-ink">{t.number(o.seatsUsed)} /</span>
                           <input
                             type="number"
                             min={1}
@@ -235,7 +241,10 @@ export const OrganisationsPanel: React.FC<{
                           </button>
                         </form>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className={`${st.block} px-3 py-1.5 md:py-3`}>
+                        <div className="mb-1.5 md:hidden">
+                          <CellLabel>{t('operator.orgs.col.features')}</CellLabel>
+                        </div>
                         <div className="flex flex-wrap gap-1.5">
                           {Object.entries(FEATURE_LABELS).map(([key, meta]) => {
                             const on = !!o.features[key];
@@ -271,10 +280,10 @@ export const OrganisationsPanel: React.FC<{
                           })}
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-right">
+                      <td className={`${st.block} px-3 pt-2 pb-1.5 md:py-3 md:text-right`}>
                         <button
                           type="button"
-                          className={`${ghost} mr-2`}
+                          className={`${ghost} mr-2 mb-1.5 md:mb-0`}
                           aria-expanded={domainFor === o.id}
                           aria-label={t('operator.orgs.domainAria', { name: o.name })}
                           onClick={() => setDomainFor((id) => (id === o.id ? null : o.id))}
@@ -283,7 +292,7 @@ export const OrganisationsPanel: React.FC<{
                         </button>
                         <button
                           type="button"
-                          className={`${ghost} mr-2`}
+                          className={`${ghost} mr-2 mb-1.5 md:mb-0`}
                           aria-expanded={dataFor === o.id}
                           aria-label={t('operator.orgs.dataAria', { name: o.name })}
                           onClick={() => setDataFor((id) => (id === o.id ? null : o.id))}
@@ -349,8 +358,8 @@ export const OrganisationsPanel: React.FC<{
                       </td>
                     </tr>
                     {dataFor === o.id && (
-                      <tr className="bg-canvas/50">
-                        <td colSpan={6} className="px-3 py-4">
+                      <tr className={`${st.tr} bg-canvas/50`}>
+                        <td colSpan={6} className={`${st.block} px-3 py-4`}>
                           <div className="flex justify-end">
                             <button
                               type="button"
@@ -366,8 +375,8 @@ export const OrganisationsPanel: React.FC<{
                       </tr>
                     )}
                     {domainFor === o.id && (
-                      <tr className="bg-canvas/50">
-                        <td colSpan={6} className="px-3 py-4">
+                      <tr className={`${st.tr} bg-canvas/50`}>
+                        <td colSpan={6} className={`${st.block} px-3 py-4`}>
                           <div className="flex items-start justify-between gap-2 mb-3">
                             <div>
                               <h3 className="text-xs font-bold text-ink">{t('operator.orgs.domainTitle', { name: o.name })}</h3>

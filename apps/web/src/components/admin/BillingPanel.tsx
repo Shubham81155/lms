@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { downloadFile, useAction, useApiData } from '@/hooks/useApiData';
 import { Banner } from '@/components/admin/IdentityPanels';
 import { useT, type Translator } from '@/lib/i18n';
+import { CellLabel, stackTable as st } from './stackTable';
 import { useSupportSession } from '@/components/shell/SupportBanner';
 import {
   formatBytes,
@@ -581,8 +582,8 @@ export const BillingPanel: React.FC = () => {
         {invoices.data && invoices.data.data.length === 0 && <p className="text-xs text-ink-muted">{t('billing.invoices.none')}</p>}
         {invoices.data && invoices.data.data.length > 0 && (
           <div className="overflow-x-auto rounded-2xl border border-line">
-            <table className="w-full min-w-[520px] text-left text-xs">
-              <thead className="bg-canvas text-[11px] uppercase tracking-wider text-ink-subtle">
+            <table className={`${st.table} md:min-w-[520px]`}>
+              <thead className={`${st.thead} bg-canvas text-[11px] uppercase tracking-wider text-ink-subtle`}>
                 <tr>
                   <th scope="col" className="px-3 py-2.5 font-semibold">
                     {t('billing.invoices.col.invoice')}
@@ -604,17 +605,27 @@ export const BillingPanel: React.FC = () => {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className={st.tbody}>
                 {invoices.data.data.map((inv) => (
-                  <tr key={inv.id}>
-                    <td className="px-3 py-2.5 font-mono text-ink">{inv.number}</td>
-                    <td className="px-3 py-2.5 text-ink-muted">
+                  <tr key={inv.id} className={st.tr}>
+                    <td className={`${st.block} px-3 py-1.5 md:py-2.5 font-mono font-semibold md:font-normal text-ink`}>{inv.number}</td>
+                    <td className={`${st.cell} px-3 py-1 md:py-2.5 text-ink-muted`}>
+                      <CellLabel>{t('billing.invoices.col.date')}</CellLabel>
                       {t.date(inv.issuedAt, { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-ink-muted">{formatInr(inv.taxPaise)}</td>
-                    <td className="px-3 py-2.5 text-right font-semibold text-ink">{formatInr(inv.amountPaise)}</td>
-                    <td className="px-3 py-2.5 text-ink-muted">{statusText(t, inv.status)}</td>
-                    <td className="px-3 py-2.5 text-right">
+                    <td className={`${st.cell} px-3 py-1 md:py-2.5 text-right text-ink-muted`}>
+                      <CellLabel>{t('billing.invoices.col.gst')}</CellLabel>
+                      {formatInr(inv.taxPaise)}
+                    </td>
+                    <td className={`${st.cell} px-3 py-1 md:py-2.5 text-right font-semibold text-ink`}>
+                      <CellLabel>{t('billing.invoices.col.total')}</CellLabel>
+                      {formatInr(inv.amountPaise)}
+                    </td>
+                    <td className={`${st.cell} px-3 py-1 md:py-2.5 text-ink-muted`}>
+                      <CellLabel>{t('billing.invoices.col.status')}</CellLabel>
+                      {statusText(t, inv.status)}
+                    </td>
+                    <td className={`${st.block} px-3 pt-2 pb-1.5 md:py-2.5 md:text-right`}>
                       <button
                         type="button"
                         className={ghost}

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { THEME_STORAGE_KEY } from '@/lib/theme-boot';
 
 type Theme = 'dark' | 'light';
 
@@ -12,41 +13,51 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+const readSaved = (): Theme | null => {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'light' || saved === 'dark' ? saved : null;
+  } catch {
+    return null; // storage blocked (private window, site data disabled)
+  }
+};
+
+const applyTheme = (t: Theme) => {
+  const root = document.documentElement;
+  root.classList.toggle('dark', t === 'dark');
+  root.style.colorScheme = t;
+};
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>('dark');
 
   useEffect(() => {
-    // Check saved theme in localStorage or default to dark
-    const saved = localStorage.getItem('lms_theme') as Theme | null;
-    if (saved === 'light' || saved === 'dark') {
-      setThemeState(saved);
-      applyTheme(saved);
-    } else {
-      applyTheme('dark');
-    }
+    // The boot script has already set the class; read it so the toggle shows the right state.
+    setThemeState(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+    // With no saved choice, follow the device when it switches between light and dark.
+    if (readSaved() || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const follow = (e: MediaQueryListEvent) => {
+      if (readSaved()) return;
+      const next: Theme = e.matches ? 'dark' : 'light';
+      setThemeState(next);
+      applyTheme(next);
+    };
+    mq.addEventListener('change', follow);
+    return () => mq.removeEventListener('change', follow);
   }, []);
-
-  const applyTheme = (t: Theme) => {
-    const root = document.documentElement;
-    if (t === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-  };
-
-  const toggleTheme = () => {
-    const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark';
-    setThemeState(nextTheme);
-    localStorage.setItem('lms_theme', nextTheme);
-    applyTheme(nextTheme);
-  };
 
   const setTheme = (t: Theme) => {
     setThemeState(t);
-    localStorage.setItem('lms_theme', t);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, t);
+    } catch {
+      // not saved; the choice still applies to this page
+    }
     applyTheme(t);
   };
+
+  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
 
   return <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>{children}</ThemeContext.Provider>;
 };

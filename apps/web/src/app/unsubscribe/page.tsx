@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
-import { AuthCard } from '@/components/AuthCard';
+import { AuthCard, buttonClass } from '@/components/AuthCard';
 import { useT } from '@/lib/i18n';
 
 type State =
@@ -73,11 +73,7 @@ function Unsubscribe() {
           ) : (
             <>
               <p>{t(state.digestFrequency === 'DAILY' ? 'flow.unsub.askDaily' : 'flow.unsub.askWeekly', { org: state.organisation })}</p>
-              <button
-                onClick={turnOff}
-                disabled={busy}
-                className="px-3 py-1.5 bg-brand hover:bg-brand-hover disabled:opacity-50 text-on-brand rounded-lg font-bold"
-              >
+              <button type="button" onClick={turnOff} disabled={busy} aria-busy={busy} className={buttonClass}>
                 {busy ? t('flow.unsub.turningOff') : t('flow.unsub.turnOff')}
               </button>
               <p className="text-[11px] text-ink-subtle">{t('flow.unsub.hint')}</p>

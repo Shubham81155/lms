@@ -2,10 +2,10 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ArrowLeft, Building2 } from 'lucide-react';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { LanguageSwitcher, useT } from '@/lib/i18n';
-import { BrandLogo } from '@/components/BrandLogo';
+import { AlertCircle, Building2 } from 'lucide-react';
+import { useT } from '@/lib/i18n';
+import { MAIN_ID, PublicHeader } from '@/components/public/PublicHeader';
+import { PublicFooter } from '@/components/public/PublicFooter';
 import { Captcha, type CaptchaHandle } from '@/components/Captcha';
 import { api, ApiError } from '@/lib/api';
 import { guessOrgUrl, isOrgSlug, suggestSlug } from '@/lib/org-address';
@@ -20,6 +20,9 @@ import { CAPTCHA_ACTION, Field, msgText, problemMsg, REASON_TEXT, TYPES, type Av
 // address with the link we send (it comes back here as ?confirm=); only then does the platform team see the
 // request. On approval the contact person gets an e-mail to choose a password and becomes the organisation's
 // first administrator.
+
+// 16px on phones so iOS does not zoom in on focus; the usual 12px from `sm` up.
+const FIELD = 'max-sm:text-base';
 
 export default function RegisterOrganisationPage() {
   const t = useT();
@@ -194,25 +197,10 @@ export default function RegisterOrganisationPage() {
       />
       <div aria-hidden="true" className="absolute bottom-0 right-0 h-[300px] w-[300px] rounded-full bg-accent/10 blur-3xl" />
 
-      <header className="relative border-b border-line bg-canvas/80 backdrop-blur-md px-4 sm:px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
-          <BrandLogo />
-          <div className="flex items-center gap-3">
-            <Link href="/login" className="text-xs font-semibold text-ink-muted hover:text-brand-fg transition-colors">
-              {t('common.signIn')}
-            </Link>
-            <LanguageSwitcher />
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+      <PublicHeader back signIn />
 
-      <main className="relative flex-1 px-4 sm:px-6 py-10">
+      <main id={MAIN_ID} className="relative flex-1 px-4 sm:px-6 py-8 sm:py-12">
         <div className="mx-auto w-full max-w-2xl space-y-6">
-          <Link href="/" className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-brand-fg">
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> {t('common.backToHome')}
-          </Link>
-
           {confirmToken ? (
             <ConfirmEmailView token={confirmToken} onRestart={() => setConfirmToken(null)} />
           ) : sentTo ? (
@@ -229,16 +217,6 @@ export default function RegisterOrganisationPage() {
                 <p className="text-xs text-ink-muted leading-relaxed">{t('site.reg.intro')}</p>
               </div>
 
-              {error && (
-                <div
-                  role="alert"
-                  className="p-3.5 bg-danger/10 border border-danger/30 rounded-2xl flex items-start gap-2.5 text-xs text-danger"
-                >
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{msgText(t, error)}</span>
-                </div>
-              )}
-
               <form onSubmit={submit} className="space-y-6">
                 <fieldset className="space-y-4">
                   <legend className="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">{t('site.reg.org.legend')}</legend>
@@ -246,6 +224,7 @@ export default function RegisterOrganisationPage() {
                     <Input
                       id="org-name"
                       size="lg"
+                      className={FIELD}
                       required
                       maxLength={120}
                       autoComplete="organization"
@@ -266,6 +245,7 @@ export default function RegisterOrganisationPage() {
                     <Input
                       id="org-slug"
                       size="lg"
+                      className={FIELD}
                       required
                       maxLength={40}
                       autoCapitalize="none"
@@ -282,7 +262,13 @@ export default function RegisterOrganisationPage() {
                   </Field>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field id="org-type" text={t('site.reg.org.type')}>
-                      <Select id="org-type" size="lg" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+                      <Select
+                        id="org-type"
+                        size="lg"
+                        className={FIELD}
+                        value={type}
+                        onChange={(e) => setType(e.target.value as typeof type)}
+                      >
                         {TYPES.map((o) => (
                           <option key={o.value} value={o.value}>
                             {t(o.label)}
@@ -294,6 +280,7 @@ export default function RegisterOrganisationPage() {
                       <Input
                         id="org-country"
                         size="lg"
+                        className={FIELD}
                         maxLength={80}
                         autoComplete="country-name"
                         value={country}
@@ -306,6 +293,7 @@ export default function RegisterOrganisationPage() {
                         type="url"
                         inputMode="url"
                         size="lg"
+                        className={FIELD}
                         maxLength={300}
                         placeholder="https://www.example.edu"
                         value={website}
@@ -321,6 +309,7 @@ export default function RegisterOrganisationPage() {
                         step={1}
                         inputMode="numeric"
                         size="lg"
+                        className={FIELD}
                         value={learners}
                         onChange={(e) => setLearners(e.target.value)}
                       />
@@ -337,6 +326,7 @@ export default function RegisterOrganisationPage() {
                       <Input
                         id="c-first"
                         size="lg"
+                        className={FIELD}
                         required
                         maxLength={100}
                         autoComplete="given-name"
@@ -348,6 +338,7 @@ export default function RegisterOrganisationPage() {
                       <Input
                         id="c-last"
                         size="lg"
+                        className={FIELD}
                         required
                         maxLength={100}
                         autoComplete="family-name"
@@ -360,6 +351,7 @@ export default function RegisterOrganisationPage() {
                         id="c-email"
                         type="email"
                         size="lg"
+                        className={FIELD}
                         required
                         maxLength={254}
                         autoComplete="email"
@@ -373,6 +365,7 @@ export default function RegisterOrganisationPage() {
                         id="c-phone"
                         type="tel"
                         size="lg"
+                        className={FIELD}
                         maxLength={40}
                         autoComplete="tel"
                         value={phone}
@@ -384,6 +377,7 @@ export default function RegisterOrganisationPage() {
                     <Textarea
                       id="c-message"
                       size="lg"
+                      className={FIELD}
                       rows={3}
                       maxLength={2000}
                       placeholder={t('site.reg.contact.messagePlaceholder')}
@@ -404,16 +398,29 @@ export default function RegisterOrganisationPage() {
                   <span>{t('site.reg.terms')}</span>
                 </label>
 
+                {error && (
+                  <div
+                    id="register-error"
+                    role="alert"
+                    className="p-3.5 bg-danger/10 border border-danger/30 rounded-2xl flex items-start gap-2.5 text-xs text-danger"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{msgText(t, error)}</span>
+                  </div>
+                )}
+
                 <Captcha ref={captcha} siteKey={captchaKey} action={CAPTCHA_ACTION} onToken={setCaptchaToken} />
 
                 <Button
                   type="submit"
                   size="lg"
                   fullWidth
+                  aria-busy={busy}
+                  aria-describedby={error ? 'register-error' : undefined}
                   disabled={
                     busy || !terms || availability.state === 'checking' || captchaKey === undefined || (!!captchaKey && !captchaToken)
                   }
-                  className="py-3 shadow-lg shadow-brand/25"
+                  className="py-3 shadow-lg shadow-brand/25 disabled:cursor-not-allowed"
                 >
                   {busy ? t('site.reg.sending') : t('site.reg.submit')}
                 </Button>
@@ -428,6 +435,7 @@ export default function RegisterOrganisationPage() {
           )}
         </div>
       </main>
+      <PublicFooter />
     </div>
   );
 }

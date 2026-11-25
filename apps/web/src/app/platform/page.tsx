@@ -72,7 +72,7 @@ export default function PlatformPage() {
   const stats = [
     {
       label: t('operator.stat.waiting'),
-      value: pending.data ? String(s.pending) : '…',
+      value: pending.data ? t.number(s.pending) : '…',
       sub: t('operator.stat.waitingSub'),
       icon: Inbox,
       color: 'text-accent',
@@ -80,7 +80,7 @@ export default function PlatformPage() {
     },
     {
       label: t('operator.stat.orgs'),
-      value: orgs.data ? String(s.organisations) : '…',
+      value: orgs.data ? t.number(s.organisations) : '…',
       sub: orgs.data
         ? t('operator.stat.orgsSub', {
             active: t.number(s.byStatus.ACTIVE),
@@ -94,7 +94,7 @@ export default function PlatformPage() {
     },
     {
       label: t('operator.stat.trials'),
-      value: orgs.data ? String(endingSoon.length) : '…',
+      value: orgs.data ? t.number(endingSoon.length) : '…',
       sub: orgs.data
         ? endingSoon.length
           ? endingSoon
@@ -118,7 +118,7 @@ export default function PlatformPage() {
 
   return (
     <AppShell area="platform" activeKey={tab} onNavigate={(k) => isTab(k) && go(k)}>
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-8 p-6 md:p-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-6 sm:p-6 md:p-8">
         <div className="space-y-1">
           <span className="text-xs px-2.5 py-0.5 rounded-full bg-orchid/10 text-orchid border border-orchid/50 font-semibold">
             {t('operator.page.badge')}
@@ -162,7 +162,7 @@ export default function PlatformPage() {
         )}
 
         {tab === 'overview' && (
-          <section className="space-y-3 rounded-3xl border border-line bg-surface p-6 shadow-xl" aria-labelledby="newest-h">
+          <section className="space-y-3 rounded-3xl border border-line bg-surface p-4 sm:p-6 shadow-xl" aria-labelledby="newest-h">
             <div className="flex items-center justify-between gap-3">
               <h2 id="newest-h" className="font-bold text-base text-ink">
                 {t('operator.newest.title')}
@@ -225,15 +225,11 @@ export default function PlatformPage() {
 
         {tab === 'audit' && (
           <section className="space-y-4" aria-labelledby="platform-audit-title">
-            <div>
-              <h2 id="platform-audit-title" className="text-xl font-bold text-ink">
-                {t('nav.item.platform.audit')}
-              </h2>
-              <p className="text-xs text-ink-muted">
-                Audit trail and activity log across platform operator actions, settings, and decisions.
-              </p>
-            </div>
-            <div className="rounded-3xl border border-line bg-surface p-6 shadow-xl">
+            {/* The panel shows its own visible title and intro; this heading only keeps the page outline. */}
+            <h2 id="platform-audit-title" className="sr-only">
+              {t('nav.item.platform.audit')}
+            </h2>
+            <div className="rounded-3xl border border-line bg-surface p-4 sm:p-6 shadow-xl">
               <AuditLogPanel />
             </div>
           </section>

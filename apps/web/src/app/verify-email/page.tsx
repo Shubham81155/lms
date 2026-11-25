@@ -27,7 +27,7 @@ function VerifyEmail() {
 
   return (
     <AuthCard title={t('flow.verify.title')}>
-      <p className="text-xs text-center text-ink">
+      <p className="text-xs text-center text-ink" role="status">
         {state.status === 'working' && t('flow.verify.working')}
         {state.status === 'ok' && t('flow.verify.ok')}
         {state.status === 'error' && (state.kind ? t(`flow.verify.${state.kind}`) : state.message)}

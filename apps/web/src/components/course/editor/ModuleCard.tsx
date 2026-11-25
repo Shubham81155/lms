@@ -63,8 +63,8 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, count, bu
 
   return (
     <div className="space-y-3 rounded-2xl border border-line bg-canvas p-4">
-      <div className="flex items-center gap-2">
-        <span className="shrink-0 text-xs font-bold text-ink-muted">{t('builder.editor.moduleN', { n: index + 1 })}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-auto shrink-0 text-xs font-bold text-ink-muted sm:mr-0">{t('builder.editor.moduleN', { n: index + 1 })}</span>
         <input
           type="text"
           value={title}
@@ -73,7 +73,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, count, bu
           aria-label={t('builder.editor.aria.moduleTitle', { name })}
           maxLength={255}
           disabled={busy}
-          className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink focus:border-brand focus:outline-none"
+          className="order-last min-w-0 flex-1 basis-full rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink focus:border-brand focus:outline-none sm:order-none sm:basis-0"
         />
         {titleDirty && (
           <button

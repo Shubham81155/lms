@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { X, Search, BookOpen, CheckCircle2, Clock, Award, Layers, Lock, User } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { X, Search, BookOpen, CheckCircle2, Clock, Award, Layers, Lock, User, ArrowLeft } from 'lucide-react';
 import { api } from '@/lib/api';
 import { errorMessage, useApiData } from '@/hooks/useApiData';
 import { useMyEnrollments } from '@/hooks/useEnrollments';
@@ -43,6 +43,10 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({ onClose, onEnrolle
   const [search, setSearch] = useState(initialQuery.trim());
   const [department, setDepartment] = useState<string>('ALL');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // On a phone the list and the details share one column: picking a course shows its details, "Back" shows the list.
+  const [phoneDetail, setPhoneDetail] = useState(false);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const [enrolling, setEnrolling] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -162,7 +166,10 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({ onClose, onEnrolle
         </div>
 
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-          <div className="w-full md:w-1/2 border-r border-line overflow-y-auto p-5 space-y-3">
+          <div
+            ref={listRef}
+            className={`w-full md:w-1/2 md:border-r border-line overflow-y-auto p-4 sm:p-5 space-y-3 ${phoneDetail ? 'hidden md:block' : ''}`}
+          >
             {error && (
               <p role="alert" className="text-xs text-danger">
                 {error}
@@ -179,7 +186,14 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({ onClose, onEnrolle
               return (
                 <button
                   key={course.id}
-                  onClick={() => setSelectedId(course.id)}
+                  onClick={() => {
+                    setSelectedId(course.id);
+                    setPhoneDetail(true);
+                    // Only moves focus when the details panel is the one now visible (phone layout).
+                    requestAnimationFrame(() => {
+                      if (detailHeading.current?.offsetParent && listRef.current?.offsetParent === null) detailHeading.current.focus();
+                    });
+                  }}
                   aria-current={isSelected}
                   className={`w-full text-left p-4 rounded-2xl border transition-all ${isSelected ? 'bg-brand/15 border-brand/60' : 'bg-canvas/80 border-line/80 hover:border-line'}`}
                 >
@@ -216,8 +230,21 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({ onClose, onEnrolle
           </div>
 
           {selected && (
-            <div className="w-full md:w-1/2 p-6 overflow-y-auto bg-surface/50 flex flex-col justify-between gap-6">
+            <div
+              className={`w-full md:w-1/2 p-4 sm:p-6 overflow-y-auto bg-surface/50 flex-1 md:flex-none flex-col justify-between gap-6 ${phoneDetail ? 'flex' : 'hidden md:flex'}`}
+            >
               <div className="space-y-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhoneDetail(false);
+                    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus());
+                  }}
+                  className="md:hidden -ml-1 px-2 py-1 rounded-lg text-xs font-semibold text-brand-fg hover:bg-raised flex items-center gap-1.5"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  {t('work.catalog.backToList')}
+                </button>
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-brand/15 text-brand-fg border border-brand/50">
@@ -225,7 +252,13 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({ onClose, onEnrolle
                     </span>
                     {selected.department && <span className="text-xs text-ink-muted">{selected.department.name}</span>}
                   </div>
-                  <h2 className="text-2xl font-extrabold text-ink tracking-tight">{selected.title}</h2>
+                  <h2
+                    ref={detailHeading}
+                    tabIndex={-1}
+                    className="text-xl sm:text-2xl font-extrabold text-ink tracking-tight focus:outline-none"
+                  >
+                    {selected.title}
+                  </h2>
                   {selected.instructors.length > 0 && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
                       <User className="h-3.5 w-3.5" />
@@ -237,7 +270,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({ onClose, onEnrolle
                   </p>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
                   {[
                     {
                       icon: Clock,
@@ -270,7 +303,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({ onClose, onEnrolle
                 )}
               </div>
 
-              <div className="pt-4 border-t border-line flex items-center justify-between gap-4">
+              <div className="pt-4 border-t border-line flex flex-wrap items-center justify-between gap-3 sm:gap-4">
                 <p className="text-xs text-ink-muted">
                   {enrolment(selected.id)
                     ? t('work.catalog.hintEnrolled')

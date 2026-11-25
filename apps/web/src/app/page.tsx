@@ -17,8 +17,8 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { BrandLogo } from '@/components/BrandLogo';
+import { MAIN_ID, PublicHeader } from '@/components/public/PublicHeader';
+import { PublicFooter } from '@/components/public/PublicFooter';
 import { useT } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n-core';
 
@@ -150,36 +150,41 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
-      {/* Top Header */}
-      <header className="border-b border-line bg-canvas/80 backdrop-blur-md px-6 py-4 sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <BrandLogo />
-          <nav className="flex items-center gap-2 sm:gap-6">
-            <a href="#roles" className="hidden md:inline text-xs font-semibold text-ink-muted hover:text-brand-fg transition-colors">
+      <PublicHeader
+        sticky
+        nav={
+          <>
+            <a href="#roles" className="hidden lg:inline text-xs font-semibold text-ink-muted hover:text-brand-fg transition-colors">
               {t('site.home.nav.roles')}
             </a>
-            <a href="#platform" className="hidden md:inline text-xs font-semibold text-ink-muted hover:text-brand-fg transition-colors">
+            <a href="#platform" className="hidden lg:inline text-xs font-semibold text-ink-muted hover:text-brand-fg transition-colors">
               {t('site.home.nav.platform')}
             </a>
-            <a href="#privacy" className="hidden md:inline text-xs font-semibold text-ink-muted hover:text-brand-fg transition-colors">
+            <a href="#privacy" className="hidden lg:inline text-xs font-semibold text-ink-muted hover:text-brand-fg transition-colors">
               {t('site.home.nav.privacy')}
             </a>
-            <ThemeToggle />
-            <Link href="/register" className="hidden sm:inline text-xs font-semibold text-ink-muted hover:text-brand-fg transition-colors">
+          </>
+        }
+        cta={
+          <>
+            <Link
+              href="/register"
+              className="hidden md:inline whitespace-nowrap text-xs font-semibold text-ink-muted hover:text-brand-fg transition-colors"
+            >
               {t('common.registerOrganisation')}
             </Link>
             <Link
               href="/login"
-              className="px-5 py-2.5 bg-brand hover:bg-brand-hover text-on-brand rounded-xl text-xs font-bold shadow-md shadow-brand/20 transition-all flex items-center gap-1.5"
+              className="whitespace-nowrap px-3.5 sm:px-5 py-2.5 bg-brand hover:bg-brand-hover text-on-brand rounded-xl text-xs font-bold shadow-md shadow-brand/20 transition-all flex items-center gap-1.5"
             >
               <span>{t('common.signIn')}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="hidden sm:block h-3.5 w-3.5" aria-hidden="true" />
             </Link>
-          </nav>
-        </div>
-      </header>
+          </>
+        }
+      />
 
-      <main className="flex-1">
+      <main id={MAIN_ID} className="flex-1">
         {/* Hero */}
         <section className="relative overflow-hidden">
           <div
@@ -187,7 +192,7 @@ export default function Home() {
             className="absolute top-0 left-1/2 -translate-x-1/2 h-[480px] w-[960px] max-w-full rounded-full bg-brand/15 blur-3xl"
           />
           <div aria-hidden="true" className="absolute top-40 right-0 h-[320px] w-[320px] rounded-full bg-accent/10 blur-3xl" />
-          <div className="relative max-w-6xl mx-auto px-6 pt-16 pb-20 md:pt-24 md:pb-28 grid gap-14 lg:grid-cols-[1.1fr_1fr] items-center">
+          <div className="relative max-w-6xl mx-auto px-6 pt-12 pb-16 sm:pt-16 sm:pb-20 md:pt-24 md:pb-28 grid gap-14 lg:grid-cols-[1.1fr_1fr] items-center">
             <div className="space-y-7">
               <span className="inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand/10 px-3 py-1 text-[11px] font-semibold text-brand-fg">
                 <ShieldCheck className="h-3.5 w-3.5" />
@@ -213,27 +218,33 @@ export default function Home() {
                   <span>{t('common.registerOrganisation')}</span>
                 </Link>
               </div>
-              <p className="text-xs text-ink-subtle">
-                {t('site.home.hero.new')}{' '}
-                <a href="#platform" className="text-brand-fg underline underline-offset-2">
-                  {t('site.home.hero.explore')}
-                </a>
-              </p>
-              <p className="text-xs text-ink-subtle">
-                {t('site.home.hero.lost')}{' '}
-                <Link href="/find-organisation" className="text-brand-fg underline underline-offset-2">
-                  {t('find.title')}
-                </Link>
-              </p>
+              <div className="space-y-2 text-xs text-ink-subtle leading-relaxed">
+                <p>
+                  {t('site.home.hero.new')}{' '}
+                  <a href="#platform" className="text-brand-fg underline underline-offset-2">
+                    {t('site.home.hero.explore')}
+                  </a>
+                </p>
+                <p>
+                  {t('site.home.hero.lost')}{' '}
+                  <Link href="/find-organisation" className="text-brand-fg underline underline-offset-2">
+                    {t('find.title')}
+                  </Link>
+                </p>
+              </div>
             </div>
-            <PortalPreview />
+            <div className="hidden sm:block">
+              <PortalPreview />
+            </div>
           </div>
         </section>
 
         {/* Standards strip */}
         <section aria-label={t('site.home.standards.label')} className="border-y border-line bg-brand/[0.07]">
-          <div className="max-w-6xl mx-auto px-6 py-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-            <span className="text-[11px] uppercase tracking-wider font-semibold text-ink-subtle">{t('site.home.standards.heading')}</span>
+          <div className="max-w-6xl mx-auto px-6 py-6 flex flex-wrap items-center justify-center gap-x-6 sm:gap-x-8 gap-y-3">
+            <span className="w-full text-center sm:w-auto text-[11px] uppercase tracking-wider font-semibold text-ink-subtle">
+              {t('site.home.standards.heading')}
+            </span>
             {STANDARDS.map((s) => (
               <span key={s} className="text-sm font-semibold text-ink">
                 {s}
@@ -315,7 +326,7 @@ export default function Home() {
 
         {/* Closing CTA */}
         <section className="max-w-6xl mx-auto px-6 pb-24">
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand via-brand to-[#7c3aed] px-8 py-14 md:py-16 text-center shadow-2xl shadow-brand/25">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand via-brand to-[#7c3aed] px-6 sm:px-8 py-12 md:py-16 text-center shadow-2xl shadow-brand/25">
             <div aria-hidden="true" className="absolute -top-24 -right-16 h-64 w-64 rounded-full bg-on-brand/10 blur-2xl" />
             <div className="relative space-y-5">
               <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-on-brand text-balance">{t('site.home.cta.title')}</h2>
@@ -323,14 +334,14 @@ export default function Home() {
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                 <Link
                   href="/login"
-                  className="inline-flex px-7 py-3.5 bg-on-brand text-brand hover:bg-on-brand/90 rounded-2xl text-sm font-bold items-center gap-2 shadow-xl shadow-black/20 transition-all"
+                  className="inline-flex w-full sm:w-auto justify-center px-7 py-3.5 bg-on-brand text-brand hover:bg-on-brand/90 rounded-2xl text-sm font-bold items-center gap-2 shadow-xl shadow-black/20 transition-all"
                 >
                   <span>{t('common.signIn')}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex px-7 py-3.5 border border-on-brand/60 text-on-brand hover:bg-on-brand/10 rounded-2xl text-sm font-bold items-center gap-2 transition-all"
+                  className="inline-flex w-full sm:w-auto justify-center px-7 py-3.5 border border-on-brand/60 text-on-brand hover:bg-on-brand/10 rounded-2xl text-sm font-bold items-center gap-2 transition-all"
                 >
                   <Building2 className="h-4 w-4" />
                   <span>{t('common.registerOrganisation')}</span>
@@ -341,26 +352,7 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-line bg-canvas">
-        <div className="max-w-6xl mx-auto px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-ink-subtle">
-          <p>{t('site.home.footer.rights')}</p>
-          <div className="flex items-center gap-6">
-            <Link href="/login" className="hover:text-brand-fg transition-colors">
-              {t('common.signIn')}
-            </Link>
-            <Link href="/forgot-password" className="hover:text-brand-fg transition-colors">
-              {t('site.home.footer.forgot')}
-            </Link>
-            <Link href="/find-organisation" className="hover:text-brand-fg transition-colors">
-              {t('find.title')}
-            </Link>
-            <Link href="/register" className="hover:text-brand-fg transition-colors">
-              {t('common.registerOrganisation')}
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

@@ -100,6 +100,7 @@ export const siteHi: Record<keyof typeof siteEn, string> = {
   'site.home.cta.body': 'साइन इन करने के लिए अपनी संस्था से मिला खाता इस्तेमाल करें, या अपनी संस्था को जोड़ें।',
   'site.home.footer.rights': '© GuruGyan Learning Management System. सर्वाधिकार सुरक्षित।',
   'site.home.footer.forgot': 'पासवर्ड भूल गए',
+  'site.footer.nav': 'साइट के लिंक',
 
   // Registration: form
   'site.reg.title': 'अपना संगठन पंजीकृत करें',
