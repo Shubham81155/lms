@@ -231,6 +231,71 @@ export const ScormPackageView = z.object({
   withdrawn: z.boolean(),
 });
 
+const CourseVersionView = z.object({
+  id: z.string(),
+  versionNumber: z.number(),
+  /** PUBLISH | MANUAL | PRE_RESTORE | PRE_IMPORT */
+  kind: z.string(),
+  label: z.string().nullable(),
+  createdById: z.string().nullable(),
+  moduleCount: z.number(),
+  lessonCount: z.number(),
+  createdAt: z.string(),
+});
+const NamedRef = z.object({ id: z.string(), title: z.string() });
+const LessonRef = NamedRef.extend({ module: z.string() });
+const CourseVersionDiff = z.object({
+  course: z.object({ changed: z.array(z.string()) }),
+  modules: z.object({
+    added: z.array(NamedRef),
+    removed: z.array(NamedRef),
+    changed: z.array(NamedRef.extend({ fields: z.array(z.string()) })),
+  }),
+  lessons: z.object({
+    added: z.array(LessonRef),
+    removed: z.array(LessonRef),
+    changed: z.array(LessonRef.extend({ fields: z.array(z.string()) })),
+  }),
+  quizzes: z.object({ added: z.number(), removed: z.number() }),
+  assignments: z.object({ added: z.number(), removed: z.number() }),
+  summary: z.object({
+    courseFieldsChanged: z.number(),
+    modulesAdded: z.number(),
+    modulesRemoved: z.number(),
+    modulesChanged: z.number(),
+    lessonsAdded: z.number(),
+    lessonsRemoved: z.number(),
+    lessonsChanged: z.number(),
+  }),
+  truncated: z.boolean(),
+});
+const ImportReportItem = z.object({
+  kind: z.enum(['module', 'lesson', 'quiz', 'question', 'file', 'row']),
+  item: z.string(),
+  reason: z.string().optional(),
+});
+const CourseImportView = z.object({
+  id: z.string(),
+  format: z.enum(['CSV', 'IMSCC']),
+  filename: z.string().nullable(),
+  /** PREVIEW | APPLIED */
+  status: z.string(),
+  expiresAt: z.string(),
+  appliedAt: z.string().nullable(),
+  createdAt: z.string(),
+  report: z.object({
+    accepted: z.array(ImportReportItem),
+    rejected: z.array(ImportReportItem),
+    warnings: z.array(ImportReportItem),
+    counts: z.object({ modules: z.number(), lessons: z.number(), quizzes: z.number(), questions: z.number(), rejected: z.number() }),
+    truncated: z.boolean(),
+  }),
+  outline: z.object({
+    modules: z.array(z.object({ title: z.string(), lessons: z.array(z.object({ title: z.string(), contentType: z.string() })) })),
+    quizzes: z.array(z.object({ title: z.string(), questions: z.number() })),
+  }),
+});
+
 export const TermView = z.object({ id: z.string(), name: z.string(), startsOn: z.string(), endsOn: z.string(), courseCount: z.number() });
 
 export const CalendarEvent = z.object({
@@ -392,6 +457,68 @@ export const RESPONSES: ResponseTable = {
       )
     ),
     errors: [400, 403, 404],
+  },
+  'GET /api/v1/courses/:id/versions': { response: data(z.array(CourseVersionView)), errors: [403, 404] },
+  'POST /api/v1/courses/:id/versions': { response: data(CourseVersionView, 201), errors: [400, 403, 404, 409] },
+  'GET /api/v1/courses/:id/versions/:versionId': {
+    response: data(
+      CourseVersionView.extend({
+        course: z.object({ title: z.string(), passingGradePercent: z.number() }).nullable(),
+        modules: z.array(
+          z.object({
+            id: z.string(),
+            title: z.string(),
+            lessons: z.array(z.object({ id: z.string(), title: z.string(), contentType: z.string() })),
+          })
+        ),
+        quizzes: z.array(z.object({ id: z.string(), title: z.string(), questionCount: z.number() })),
+        assignments: z.array(z.object({ id: z.string(), title: z.string(), maxPoints: z.number() })),
+      })
+    ),
+    errors: [403, 404],
+  },
+  'GET /api/v1/courses/:id/versions/:versionId/diff': {
+    response: data(
+      z.object({
+        from: z.object({ id: z.string(), versionNumber: z.number() }),
+        to: z.object({ id: z.string(), versionNumber: z.number().nullable() }),
+        diff: CourseVersionDiff,
+      })
+    ),
+    errors: [400, 403, 404],
+  },
+  'POST /api/v1/courses/:id/versions/:versionId/restore': {
+    response: data(
+      z.object({
+        restoredVersionId: z.string(),
+        backupVersionId: z.string(),
+        backupVersionNumber: z.number(),
+        modules: z.number(),
+        lessons: z.number(),
+        keptLessonsWithProgress: z.number(),
+        removedLessons: z.number(),
+        removedModules: z.number(),
+        courseStatus: CourseStatus,
+        statusChanged: z.boolean(),
+      })
+    ),
+    errors: [403, 404, 409],
+  },
+  'POST /api/v1/courses/:id/imports': { response: data(CourseImportView, 201), errors: [400, 403, 404, 410, 429] },
+  'GET /api/v1/courses/:id/imports/:importId': { response: data(CourseImportView), errors: [403, 404] },
+  'POST /api/v1/courses/:id/imports/:importId/confirm': {
+    response: data(
+      z.object({
+        importId: z.string(),
+        backupVersionId: z.string(),
+        backupVersionNumber: z.number(),
+        modules: z.number(),
+        lessons: z.number(),
+        quizzes: z.number(),
+        questions: z.number(),
+      })
+    ),
+    errors: [403, 404, 409],
   },
   'GET /api/v1/admin/course-approval': { response: data(z.object({ required: z.boolean() })) },
   'PUT /api/v1/admin/course-approval': { response: data(z.object({ required: z.boolean() })), errors: [400] },

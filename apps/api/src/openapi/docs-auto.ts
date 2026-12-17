@@ -12,6 +12,7 @@ import * as r_files from '../routes/files.routes';
 import * as r_terms from '../routes/terms.routes';
 import * as r_review from '../routes/course-review.routes';
 import * as r_scorm from '../routes/scorm.routes';
+import * as r_versions from '../routes/course-versions.routes';
 import * as r_deadlines from '../routes/deadlines.routes';
 import * as r_enrollments from '../routes/enrollments.routes';
 import * as r_forum from '../routes/forum.routes';
@@ -316,6 +317,39 @@ export const AUTO_DOCS: Record<string, Pick<OperationDoc, 'summary' | 'query' | 
   },
   'GET /api/v1/scorm-packages/:id/attempts': {
     summary: "Every learner's status and score in a SCORM package, then the enrolled learners who have not opened it (course staff).",
+  },
+  'GET /api/v1/courses/:id/versions': {
+    summary:
+      "The course's saved versions, newest first, without their content (course staff). Versions are written on publish, on request and before a restore or import.",
+  },
+  'POST /api/v1/courses/:id/versions': {
+    summary:
+      "Save the course's settings, modules and lessons as they are now as a version (course editors). At most 200 saved versions per course. Audited.",
+    body: r_versions.saveVersionSchema,
+  },
+  'GET /api/v1/courses/:id/versions/:versionId': {
+    summary: 'One version with its outline: module and lesson titles, quizzes and assignments (course staff). Lesson text is not included.',
+  },
+  'GET /api/v1/courses/:id/versions/:versionId/diff': {
+    summary:
+      'What changed from this version to another version, or to the course as it is now (against=current, the default): settings, modules and lessons added, removed or changed, and quiz and assignment counts (course staff).',
+    query: r_versions.diffQuery as never,
+  },
+  'POST /api/v1/courses/:id/versions/:versionId/restore': {
+    summary:
+      "Make the course's settings, modules and lessons match a version (course editors). Lessons are updated in place and lessons learners have finished are kept, so progress and submissions are not lost; quizzes and assignments are untouched. A published course goes back to draft. A backup version is written first. Audited.",
+  },
+  'POST /api/v1/courses/:id/imports': {
+    summary:
+      'Dry run of a course outline import (course editors): reads a CSV (text or an uploaded file) or an IMS Common Cartridge (.imscc, uploaded with purpose COURSE_IMPORT) and answers with what would be added and what was refused, item by item. Nothing is created until it is confirmed. Audited.',
+    body: r_versions.createImportSchema,
+  },
+  'GET /api/v1/courses/:id/imports/:importId': {
+    summary: 'An import preview, or an applied import, with its per-item report (course staff).',
+  },
+  'POST /api/v1/courses/:id/imports/:importId/confirm': {
+    summary:
+      "Add what an import preview showed after the course's existing modules (course editors). Works once, within an hour of the preview; a backup version is written first. Audited.",
   },
   'GET /api/v1/admin/course-approval': {
     summary: "Whether publishing a course needs an administrator's approval in this organisation (administrators).",

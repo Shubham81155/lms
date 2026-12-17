@@ -197,6 +197,7 @@ export async function eraseUser(userId: string, tenantId: string): Promise<void>
   });
   await revokeSessions(userId);
 
+  await prisma.passkey.deleteMany({ where: { userId } });
   await prisma.passwordResetToken.deleteMany({ where: { userId } });
   await prisma.emailVerificationToken.deleteMany({ where: { userId } });
   await prisma.notification.deleteMany({ where: { userId, tenantId } });

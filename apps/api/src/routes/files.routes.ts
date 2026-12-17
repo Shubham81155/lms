@@ -67,14 +67,18 @@ async function handleUpload(req: Request, res: Response) {
     .toLowerCase();
   if (!ALLOWED_TYPES[contentType]) throw new HttpError(415, 'This kind of file cannot be uploaded');
 
-  if (purpose === 'SCORM_PACKAGE' && contentType !== 'application/zip' && contentType !== 'application/x-zip-compressed') {
-    throw new HttpError(415, 'A SCORM package must be a .zip file');
+  if (
+    (purpose === 'SCORM_PACKAGE' || purpose === 'COURSE_IMPORT') &&
+    contentType !== 'application/zip' &&
+    contentType !== 'application/x-zip-compressed'
+  ) {
+    throw new HttpError(415, 'A SCORM package or course import must be a .zip (or .imscc) file');
   }
   if (purpose === 'AVATAR') {
     if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(contentType)) {
       throw new HttpError(415, 'A profile picture must be an image (PNG, JPEG, WebP, or GIF)');
     }
-  } else if (purpose === 'LESSON_MEDIA' || purpose === 'SCORM_PACKAGE') {
+  } else if (purpose === 'LESSON_MEDIA' || purpose === 'SCORM_PACKAGE' || purpose === 'COURSE_IMPORT') {
     if (!courseId) throw new HttpError(400, 'courseId is required for this file upload');
     await requireCourseEditor(req, courseId);
   } else {
@@ -182,7 +186,10 @@ router.get(
       if (!file.courseId) throw new HttpError(404, 'File not found');
       const access = await requireContentAccess(req, file.courseId);
       const user = req.user!;
-      const staffOnly = file.purpose === 'SCORM_PACKAGE' || (file.purpose === 'ASSIGNMENT_SUBMISSION' && file.ownerId !== user.id);
+      const staffOnly =
+        file.purpose === 'SCORM_PACKAGE' ||
+        file.purpose === 'COURSE_IMPORT' ||
+        (file.purpose === 'ASSIGNMENT_SUBMISSION' && file.ownerId !== user.id);
       if (staffOnly && !access.isStaff && !canSeeAllCourses(user.role)) {
         throw new HttpError(404, 'File not found');
       }

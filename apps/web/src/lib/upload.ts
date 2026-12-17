@@ -15,7 +15,7 @@ export const UPLOAD_ACCEPT = {
   avatar: '.png,.jpg,.jpeg,.gif,.webp,image/png,image/jpeg,image/gif,image/webp',
 } as const;
 
-export type UploadPurpose = 'ASSIGNMENT_SUBMISSION' | 'LESSON_MEDIA' | 'SCORM_PACKAGE' | 'AVATAR';
+export type UploadPurpose = 'ASSIGNMENT_SUBMISSION' | 'LESSON_MEDIA' | 'SCORM_PACKAGE' | 'COURSE_IMPORT' | 'AVATAR';
 
 export interface UploadedFile {
   id: string;
@@ -34,8 +34,8 @@ export async function uploadFile(file: File, purpose: UploadPurpose, courseId: s
   if (file.size === 0) throw new Error('That file is empty.');
   const qs = new URLSearchParams({ purpose, courseId, filename: file.name });
   // Browsers name zips inconsistently (Windows: x-zip-compressed, sometimes nothing at all).
-  const zipish = /\.zip$/i.test(file.name) && ['', 'application/x-zip-compressed', 'application/octet-stream'].includes(file.type);
-  const contentType = zipish ? 'application/zip' : file.type || 'application/octet-stream';
+  const zipish = /\.(zip|imscc)$/i.test(file.name) && ['', 'application/x-zip-compressed', 'application/octet-stream'].includes(file.type);
+  const contentType = zipish ? 'application/zip' : file.type || (/\.csv$/i.test(file.name) ? 'text/csv' : 'application/octet-stream');
   const res = await fetch(`/api/v1/files?${qs}`, {
     method: 'POST',
     credentials: 'include',

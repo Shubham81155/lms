@@ -23,6 +23,12 @@ const CONFIGURED_COURSE_ID = __ENV.COURSE_ID || '';
 const CONFIGURED_QUIZ_ID = __ENV.QUIZ_ID || '';
 const CONFIGURED_SUBMISSION_ID = __ENV.SUBMISSION_ID || '';
 
+// AUTH_MODE=shared: log in once (setup) and let every VU reuse that session as a Bearer token. Password hashing (bcrypt) is
+// CPU-bound on the API process, so a run where every VU logs in measures the hash, not the exam endpoints. Use the default
+// (per-VU login) to measure the login storm at the start of an exam, and `shared` to measure the steady state after it.
+const AUTH_MODE = __ENV.AUTH_MODE || 'per-vu';
+const AUTH_COOKIE_NAME = __ENV.AUTH_COOKIE_NAME || 'lms_token';
+
 const RAMP_VUS = Number(__ENV.RAMP_VUS || 5000);
 const TARGET_VUS = Number(__ENV.TARGET_VUS || 50000);
 const RAMP_UP = __ENV.RAMP_UP || '2m';
@@ -34,6 +40,9 @@ const examFetchLatency = new Trend('exam_fetch_duration_ms');
 const authFailureRate = new Rate('auth_failed');
 
 export const options = {
+  // k6 empties each VU's cookie jar between iterations by default. The session lives in an httpOnly cookie that is
+  // set once per VU, so without this every iteration after the first is a 401.
+  noCookiesReset: true,
   stages: [
     { duration: RAMP_UP, target: RAMP_VUS },
     { duration: SUSTAINED_DURATION, target: TARGET_VUS },
@@ -43,6 +52,11 @@ export const options = {
     http_req_duration: ['p(95)<100'],
     http_req_failed: ['rate<0.001'],
     auth_failed: ['rate<0.001'],
+    // Per-endpoint views: login (a password hash) and the one-off attempt start get their own budgets.
+    'http_req_duration{endpoint:auth_login}': ['p(95)<2000'],
+    'http_req_duration{endpoint:quiz_start}': ['p(95)<200'],
+    'http_req_duration{endpoint:quiz_fetch}': ['p(95)<100'],
+    'http_req_duration{endpoint:proctoring_event}': ['p(95)<100'],
   },
 };
 
@@ -52,11 +66,24 @@ let activeQuizId = CONFIGURED_QUIZ_ID;
 let activeSubmissionId = CONFIGURED_SUBMISSION_ID;
 let proctoringEnabled = Boolean(CONFIGURED_SUBMISSION_ID);
 
+let sharedToken = '';
+
 function baseHeaders() {
   return {
     'Content-Type': 'application/json',
     'X-Tenant-ID': TENANT_ID,
+    ...(sharedToken ? { Authorization: `Bearer ${sharedToken}` } : {}),
   };
+}
+
+export function setup() {
+  if (AUTH_MODE !== 'shared') return {};
+  const res = http.post(`${BASE_URL}/api/v1/auth/login`, JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD }), {
+    headers: { 'Content-Type': 'application/json', 'X-Tenant-ID': TENANT_ID },
+  });
+  const cookie = res.cookies[AUTH_COOKIE_NAME];
+  if (res.status !== 200 || !cookie || !cookie[0]) throw new Error(`shared login failed: HTTP ${res.status}`);
+  return { token: cookie[0].value };
 }
 
 function parseJsonSafe(res) {
@@ -70,19 +97,21 @@ function parseJsonSafe(res) {
 function initializeVuSession() {
   const headers = baseHeaders();
 
-  const loginRes = http.post(`${BASE_URL}/api/v1/auth/login`, JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD }), {
-    headers,
-    tags: { endpoint: 'auth_login' },
-  });
+  if (!sharedToken) {
+    const loginRes = http.post(`${BASE_URL}/api/v1/auth/login`, JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD }), {
+      headers,
+      tags: { endpoint: 'auth_login' },
+    });
 
-  const loginOk = check(loginRes, {
-    'login status is 200': (r) => r.status === 200,
-    'login returns user payload': (r) => Boolean(parseJsonSafe(r)?.user?.id),
-  });
-  authFailureRate.add(!loginOk);
+    const loginOk = check(loginRes, {
+      'login status is 200': (r) => r.status === 200,
+      'login returns user payload': (r) => Boolean(parseJsonSafe(r)?.user?.id),
+    });
+    authFailureRate.add(!loginOk);
 
-  if (!loginOk) {
-    return false;
+    if (!loginOk) {
+      return false;
+    }
   }
 
   // Discover course and quiz when QUIZ_ID is not supplied explicitly.
@@ -131,7 +160,8 @@ function initializeVuSession() {
   return true;
 }
 
-export default function () {
+export default function (data) {
+  if (data && data.token) sharedToken = data.token;
   if (!initialized) {
     const ok = initializeVuSession();
     if (!ok) {

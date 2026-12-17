@@ -7,6 +7,7 @@ import { HttpError, handleError, route } from '../lib/http';
 import { idSchema, pageMeta, paginationShape, parseBody, parseQuery } from '../lib/validate';
 import { FEATURE_KEYS, resolveFeatures } from '../lib/features';
 import { logAuditEvent } from '../lib/audit';
+import { invalidate } from '../lib/cache';
 import { authenticateJWT, requireRole, tenantIdOf } from '../middleware/auth';
 import { createOrganization, mailApplicant, orgSlugSchema, requestedAddress } from '../lib/organizations';
 import { logger } from '../lib/logger';
@@ -164,6 +165,7 @@ router.patch(
       select: tenantSelect,
     });
 
+    await invalidate(id, 'tenant-config'); // tier and feature flags are part of the cached public config
     const diffJson = {
       tenant: before.slug,
       before: { tier: before.tier, seatQuota: before.seatQuota, featureFlags: before.featureFlags },

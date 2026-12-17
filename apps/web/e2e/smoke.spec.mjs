@@ -15,7 +15,7 @@ test.describe('Enterprise LMS Web Smoke Suite', () => {
   });
 
   test('API proxy exposes Content-Security-Policy and X-Content-Type-Options security headers', async ({ page }) => {
-    const res = await page.request.get('/api/v1/health');
+    const res = await page.request.get('/api/v1/tenant/config');
     expect(res.ok()).toBe(true);
 
     const headers = res.headers();
@@ -35,7 +35,7 @@ test.describe('Enterprise LMS Web Smoke Suite', () => {
 
     await page.getByLabel('Institutional Email').fill(TEST_EMAIL);
     await page.getByLabel('Password').fill(TEST_PASSWORD);
-    await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
 
     await expect(page).toHaveURL(new RegExp(`${EXPECTED_ROLE_PATH}(?:$|/|\\?)`));
 

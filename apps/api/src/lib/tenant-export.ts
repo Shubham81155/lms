@@ -29,6 +29,8 @@ const PAGE = 500;
 const EXCLUDED_MODELS = new Set([
   'PasswordResetToken',
   'EmailVerificationToken',
+  'Passkey',
+  'PasskeyChallenge',
   'TenantExport',
   'TenantDeletion',
   'OrganizationRequest',

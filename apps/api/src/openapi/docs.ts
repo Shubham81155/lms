@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import type { ResponseDoc } from './responses/types';
 import { changePasswordSchema, forgotSchema, loginSchema, resetSchema, verifySchema } from '../routes/auth.routes';
+import {
+  loginOptionsSchema,
+  loginVerifySchema,
+  registerOptionsSchema,
+  registerVerifySchema,
+  renameSchema,
+} from '../routes/passkeys.routes';
 import { confirmRequestSchema, organizationRequestSchema, slugQuery } from '../routes/organizations.routes';
 import { findOrganizationSchema } from '../routes/find-organization.routes';
 import {
@@ -372,12 +379,75 @@ export const EnrollmentCreated = EnrollmentItem.omit({ course: true, certificate
 const ok = (schema: z.ZodTypeAny, status = 200) => ({ status, schema });
 const message = z.object({ message: z.string() });
 
+const PasskeyItem = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.string(),
+  lastUsedAt: z.string().nullable(),
+  /** True for a synced (multi-device) passkey. */
+  backedUp: z.boolean(),
+  transports: z.array(z.string()),
+});
+const PasskeyChallenge = z.object({
+  data: z.object({
+    challengeId: z.string(),
+    options: z.record(z.string(), z.unknown()).describe('PublicKeyCredential options for navigator.credentials'),
+  }),
+});
+
+/** Passkeys (WebAuthn), routes/passkeys.routes.ts. */
+const PASSKEY_DOCS: Record<string, OperationDoc> = {
+  'GET /api/v1/auth/passkeys': {
+    summary: "The signed-in user's passkeys (never the keys themselves).",
+    response: ok(z.object({ data: z.array(PasskeyItem) })),
+  },
+  'POST /api/v1/auth/passkeys/register/options': {
+    summary:
+      'Start adding a passkey. Accounts with a password must confirm it (a stolen session cannot plant a passkey). Passkeys require user verification; at most 10 per account.',
+    body: registerOptionsSchema,
+    response: ok(PasskeyChallenge),
+    errors: [400, 401, 404, 409, 429],
+  },
+  'POST /api/v1/auth/passkeys/register/verify': {
+    summary: 'Finish adding a passkey with the browser credential. The challenge is single-use and expires after 5 minutes; audited.',
+    body: registerVerifySchema,
+    response: ok(z.object({ data: PasskeyItem }), 201),
+    errors: [400, 409, 429],
+  },
+  'PATCH /api/v1/auth/passkeys/:id': {
+    summary: "Rename one of the caller's passkeys.",
+    body: renameSchema,
+    response: ok(z.object({ data: PasskeyItem })),
+    errors: [400, 404, 429],
+  },
+  'DELETE /api/v1/auth/passkeys/:id': {
+    summary: "Remove one of the caller's passkeys; audited.",
+    response: { status: 204, description: 'Removed.' },
+    errors: [404, 429],
+  },
+  'POST /api/v1/auth/passkeys/login/options': {
+    summary:
+      "Start a passkey sign-in, usernameless or for an e-mail. Public. The answer does not reveal whether the e-mail has an account. Options are built for the organisation's own address.",
+    body: loginOptionsSchema,
+    response: ok(PasskeyChallenge),
+    errors: [400, 401, 403, 429],
+  },
+  'POST /api/v1/auth/passkeys/login/verify': {
+    summary:
+      'Finish a passkey sign-in and set the session cookie. A passkey is always used with user verification, so it satisfies MFA (no code is asked). Lockout and suspension apply as for a password; failures count towards lockout.',
+    body: loginVerifySchema,
+    response: ok(z.object({ user: PublicUser.extend({ platformOperator: z.boolean() }) })),
+    errors: [400, 401, 403, 423, 429],
+  },
+};
+
 /** Keyed `METHOD /express/style/path`. */
 export const DOCS: Record<string, OperationDoc> = {
   ...OFFBOARDING_DOCS,
   ...BILLING_DOCS,
   ...DSAR_DOCS,
   ...DPDP_DOCS,
+  ...PASSKEY_DOCS,
   'POST /api/v1/auth/login': {
     summary:
       'Sign in. Sets the session cookie; no token is returned to JavaScript. 403 with code TENANT_SUSPENDED when the organisation is suspended. `platformOperator` as in GET /auth/me.',

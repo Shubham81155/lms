@@ -19,6 +19,7 @@
     "@enterprise-lms/database": "*",
     "@enterprise-lms/security": "*",
     "@node-saml/node-saml": "^5.1.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@xmldom/xmldom": "0.8.15",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",

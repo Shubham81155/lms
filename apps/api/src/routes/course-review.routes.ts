@@ -8,6 +8,7 @@ import { isAdminRole, requireCourseEditor } from '../lib/access';
 import { logAuditEvent } from '../lib/audit';
 import { notifyMany } from '../lib/notify';
 import { authenticateJWT, requireRole, tenantIdOf } from '../middleware/auth';
+import { saveVersionOnPublish } from '../lib/course-versions';
 
 // Mounted at /api/v1. Publishing review: when the organisation turns it on (Tenant.requireCourseApproval),
 // only administrators publish courses. An instructor submits a draft for review; an administrator publishes
@@ -187,6 +188,7 @@ router.post(
       where: { id: course.id },
       data: { status: CourseStatus.PUBLISHED, reviewStatus: null, reviewNote: null, reviewedById: req.user!.id, reviewedAt: now },
     });
+    await saveVersionOnPublish(tenantId, course.id, req.user!.id);
     const team = await courseTeam(course.id, course.reviewSubmittedById);
     await notifyMany(
       team.map((userId) => ({

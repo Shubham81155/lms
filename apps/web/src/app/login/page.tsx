@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Lock, Mail, ArrowRight, AlertCircle, KeyRound, ShieldCheck } from 'lucide-react';
+import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { useAuth } from '@/context/AuthContext';
 import { MAIN_ID, PublicHeader } from '@/components/public/PublicHeader';
 import { PublicFooter } from '@/components/public/PublicFooter';
@@ -18,7 +19,7 @@ const SSO_ERROR_CODES = ['sso_failed', 'sso_unavailable'] as const;
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login } = useAuth();
+  const { login, loginWithPasskey } = useAuth();
   const t = useT();
 
   const [email, setEmail] = useState('');
@@ -65,6 +66,22 @@ function LoginForm() {
     if (callbackError && (SSO_ERROR_CODES as readonly string[]).includes(callbackError))
       setErrorMsg(t.dyn(`login.error.${callbackError}`, callbackError));
   }, [callbackError, t]);
+
+  const handlePasskey = async () => {
+    setErrorMsg(null);
+    if (!browserSupportsWebAuthn()) {
+      setErrorMsg(t('login.passkeyUnsupported'));
+      return;
+    }
+    setIsSubmitting(true);
+    const result = await loginWithPasskey(email.trim() || undefined, rememberMe);
+    if (result.success && result.targetRoute) {
+      router.push(safeNextPath(searchParams.get('next')) ?? result.targetRoute);
+      return;
+    }
+    if (!result.cancelled) setErrorMsg(result.error || t('login.passkeyFailed'));
+    setIsSubmitting(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -272,6 +289,16 @@ function LoginForm() {
                 )}
               </button>
             </form>
+
+            <button
+              type="button"
+              onClick={handlePasskey}
+              disabled={isSubmitting}
+              className="w-full py-3 bg-canvas hover:bg-raised border border-line text-ink rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+            >
+              <KeyRound className="h-4 w-4 text-brand-fg" aria-hidden="true" />
+              <span>{isSubmitting ? t('login.passkeyBusy') : t('login.passkey')}</span>
+            </button>
 
             {(sso.oidc || sso.saml) && (
               <div className="space-y-3">

@@ -105,6 +105,9 @@ describe('authentication coverage', () => {
     'PATCH /api/v1/scim/v2/Users/:id',
     'POST /api/v1/auth/forgot-password',
     'POST /api/v1/auth/login',
+    // Passkey sign-in is how the session starts; each step is bound to a one-time challenge.
+    'POST /api/v1/auth/passkeys/login/options',
+    'POST /api/v1/auth/passkeys/login/verify',
     'POST /api/v1/auth/logout',
     'POST /api/v1/auth/reset-password',
     'POST /api/v1/auth/saml/acs',
