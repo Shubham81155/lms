@@ -35,7 +35,7 @@ test.describe('Enterprise LMS Web Smoke Suite', () => {
 
     await page.getByLabel('Institutional Email').fill(TEST_EMAIL);
     await page.getByLabel('Password').fill(TEST_PASSWORD);
-    await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
 
     await expect(page).toHaveURL(new RegExp(`${EXPECTED_ROLE_PATH}(?:$|/|\\?)`));
 
