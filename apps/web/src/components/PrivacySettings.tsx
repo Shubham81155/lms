@@ -7,6 +7,7 @@ import { useAction, useApiData, downloadFile } from '@/hooks/useApiData';
 import { useAuth } from '@/context/AuthContext';
 import { Banner } from '@/components/admin/IdentityPanels';
 import { MfaSettings } from '@/components/MfaSettings';
+import { PasskeySettings } from '@/components/PasskeySettings';
 import { MyDataRequests } from '@/components/MyDataRequests';
 import { ConsentsAndMinor } from '@/components/PrivacyConsents';
 import { useT } from '@/lib/i18n';
@@ -104,6 +105,7 @@ export const PrivacySettings: React.FC<{ onClose: () => void; onOpenProfile?: ()
           )}
 
           <MfaSettings />
+          <PasskeySettings />
 
           {/* Access and portability */}
           <section className={card} aria-labelledby="export-h">

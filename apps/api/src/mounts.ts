@@ -15,6 +15,7 @@ import forumRoutes from './routes/forum.routes';
 import calendarRoutes from './routes/calendar.routes';
 import intelligenceRoutes from './routes/intelligence.routes';
 import mfaRoutes from './routes/mfa.routes';
+import passkeyRoutes from './routes/passkeys.routes';
 import platformRoutes from './routes/platform.routes';
 import scimRoutes from './routes/scim.routes';
 import ltiRoutes from './routes/lti.routes';
@@ -38,6 +39,7 @@ import filesRoutes from './routes/files.routes';
 import termsRoutes from './routes/terms.routes';
 import courseReviewRoutes from './routes/course-review.routes';
 import scormRoutes from './routes/scorm.routes';
+import courseVersionsRoutes from './routes/course-versions.routes';
 import scormContentRoutes from './routes/scorm-content.routes';
 import billingRoutes, { billingWebhookRouter } from './routes/billing.routes';
 import operatorBillingRoutes from './routes/operator-billing.routes';
@@ -57,6 +59,7 @@ export const rawBodyMounts: Mount[] = [
 
 export const apiMounts: Mount[] = [
   { prefix: '/api/v1/auth/mfa', router: mfaRoutes },
+  { prefix: '/api/v1/auth/passkeys', router: passkeyRoutes },
   { prefix: '/api/v1/auth/sso', router: ssoRoutes },
   { prefix: '/api/v1/auth/saml', router: samlRoutes },
   { prefix: '/api/v1/auth', router: authRoutes },
@@ -101,6 +104,7 @@ export const apiMounts: Mount[] = [
   { prefix: '/api/v1', router: announcementsRoutes },
   { prefix: '/api/v1', router: courseReviewRoutes },
   { prefix: '/api/v1', router: scormRoutes },
+  { prefix: '/api/v1', router: courseVersionsRoutes },
   // Not an API route: SCORM package pages, meant for SCORM_CONTENT_ORIGIN only (see server.ts).
   { prefix: '/scorm-content', router: scormContentRoutes },
 ];

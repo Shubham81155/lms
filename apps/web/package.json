@@ -13,6 +13,7 @@
   "dependencies": {
     "@enterprise-lms/security": "*",
     "@mediapipe/tasks-vision": "1.0.1",
+    "@simplewebauthn/browser": "^14.2.0",
     "clsx": "^2.1.1",
     "livekit-client": "^2.22.4",
     "lucide-react": "^0.468.0",
@@ -22,6 +23,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.0.0",

@@ -95,6 +95,10 @@ model Tenant {
   // Relations
   consentRecords    ConsentRecord[]
   ltiNonces         LtiNonce[]
+  courseVersions    CourseVersion[]
+  courseImports     CourseImport[]
+  passkeys          Passkey[]
+  passkeyChallenges PasskeyChallenge[]
   campuses          Campus[]
   users             User[]
   courses           Course[]
@@ -317,6 +321,7 @@ model User {
   submissions             QuizSubmission[]
   assignmentSubs          AssignmentSubmission[]
   auditLogsTriggered      AuditLog[]               @relation("AuditUser")
+  passkeys                Passkey[]
   passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
   notifications           Notification[]
@@ -402,6 +407,8 @@ enum ContentType {
 
 model Course {
   scormPackages   ScormPackage[]
+  versions        CourseVersion[]
+  imports         CourseImport[]
   storedFiles     StoredFile[]
   liveSessions    LiveSession[]
   lessonProgress  LessonProgress[]
@@ -1599,6 +1606,93 @@ model LtiNonce {
   createdAt DateTime @default(now())
 
   @@unique([tenantId, issuer, nonce])
+  @@index([expiresAt])
+}
+
+/// A WebAuthn credential (passkey) registered by a user. Only the public key is stored.
+model Passkey {
+  id           String    @id @default(uuid())
+  tenantId     String
+  tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The authenticator's credential id, base64url.
+  credentialId String    @unique
+  /// COSE public key, base64url.
+  publicKey    String
+  counter      Int       @default(0)
+  transports   String[]  @default([])
+  /// Whether the authenticator reported itself as backed up / multi-device (a synced passkey).
+  backedUp     Boolean   @default(false)
+  name         String
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([tenantId, userId])
+}
+
+/// One-time WebAuthn challenge: stored when options are issued, deleted when used, so a response cannot be replayed.
+model PasskeyChallenge {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// Set for registration (the signed-in user) and for sign-in after an e-mail; null for usernameless sign-in.
+  userId    String?
+  purpose   String
+  challenge String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+/// An immutable snapshot of a course's settings, modules and lessons, written when the course is published, when
+/// a teacher saves a version, and before a restore or an import changes the course. Never edited afterwards.
+model CourseVersion {
+  id            String   @id @default(uuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  courseId      String
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  /// 1, 2, 3 ... within the course.
+  versionNumber Int
+  /// PUBLISH | MANUAL | PRE_RESTORE | PRE_IMPORT
+  kind          String
+  label         String?
+  createdById   String?
+  /// { course: {...}, modules: [{ id, title, orderIndex, isLocked, lessons: [{ id, title, ... }] }], quizzes, assignments }
+  snapshotJson  Json
+  moduleCount   Int
+  lessonCount   Int
+  createdAt     DateTime @default(now())
+
+  @@unique([courseId, versionNumber])
+  @@index([tenantId, courseId])
+}
+
+/// A course outline import (CSV or IMS Common Cartridge): the dry-run report and the content it would add,
+/// kept until a teacher confirms it (or it expires). Applying it adds to the course; nothing is replaced.
+model CourseImport {
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdById String?
+  /// CSV | IMSCC
+  format      String
+  filename    String?
+  /// PREVIEW | APPLIED
+  status      String    @default("PREVIEW")
+  /// { modules: [{ title, lessons: [...] }], quizzes: [...] }: what confirming creates.
+  planJson    Json
+  /// { accepted: [...], rejected: [{ item, reason }], counts: {...} }
+  reportJson  Json
+  expiresAt   DateTime
+  appliedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([tenantId, courseId])
   @@index([expiresAt])
 }
 

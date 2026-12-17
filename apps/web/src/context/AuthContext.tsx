@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { startAuthentication } from '@simplewebauthn/browser';
 import { api, ApiError } from '@/lib/api';
 import { PUBLIC_PATHS, canView, homeFor, type Role } from '@/lib/roles';
 
@@ -46,6 +47,11 @@ interface AuthContextType {
     mfaCode?: string,
     rememberMe?: boolean
   ) => Promise<{ success: boolean; targetRoute?: string; error?: string; mfaRequired?: boolean }>;
+  /** Signs in with a passkey (usernameless, or for the e-mail when given). */
+  loginWithPasskey: (
+    email?: string,
+    rememberMe?: boolean
+  ) => Promise<{ success: boolean; targetRoute?: string; error?: string; cancelled?: boolean }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   updateUserSession: (patch: Partial<UserSession>) => void;
@@ -147,6 +153,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const loginWithPasskey = useCallback(async (email?: string, rememberMe?: boolean) => {
+    try {
+      const start = await api.post<{ data: { challengeId: string; options: Parameters<typeof startAuthentication>[0]['optionsJSON'] } }>(
+        '/api/v1/auth/passkeys/login/options',
+        email ? { email } : {}
+      );
+      const response = await startAuthentication({ optionsJSON: start.data.options });
+      const data = await api.post<{ user: ApiUser }>('/api/v1/auth/passkeys/login/verify', {
+        challengeId: start.data.challengeId,
+        response,
+        ...(rememberMe === false ? { rememberMe: false } : {}),
+      });
+      const session = toSession(data.user);
+      setUser(session);
+      return { success: true, targetRoute: session.targetRoute };
+    } catch (err) {
+      if (err instanceof ApiError) return { success: false, error: err.message };
+      // The person dismissed the browser's passkey prompt, or nothing usable was found.
+      return { success: false, cancelled: true };
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api.post('/api/v1/auth/logout');
@@ -156,7 +184,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [router]);
 
-  return <AuthContext.Provider value={{ user, isLoading, login, logout, refreshUser, updateUserSession }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, isLoading, login, loginWithPasskey, logout, refreshUser, updateUserSession }}>
+      {children}
+    </AuthContext.Provider>
+  );
 };
 
 export const useAuth = () => {

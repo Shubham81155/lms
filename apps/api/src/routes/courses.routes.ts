@@ -12,6 +12,7 @@ import { recordLessonsDone } from '../lib/completion';
 import { assertAttachable, linkOrUpload } from '../lib/stored-files';
 import { recomputeCourseProgress } from '../lib/course-progress';
 import { copyCourse } from '../lib/course-copy';
+import { saveVersionOnPublish } from '../lib/course-versions';
 import { approvalRequired, assertMayPublish } from './course-review.routes';
 import { notify } from '../lib/notify';
 import { canSeeAllCourses, isAdminRole, requireContentAccess, requireCourseAccess, requireCourseEditor } from '../lib/access';
@@ -353,6 +354,10 @@ router.put(
         ...(settlesReview ? { reviewStatus: null, reviewNote: null } : {}),
       },
     });
+
+    if (updated.status === CourseStatus.PUBLISHED && before.status !== CourseStatus.PUBLISHED) {
+      await saveVersionOnPublish(tenantId, id, req.user!.id);
+    }
 
     await logAuditEvent({
       tenantId,

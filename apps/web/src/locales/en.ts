@@ -9,6 +9,7 @@ import { communityEn } from './s-community.en';
 import { privacyEn } from './s-privacy.en';
 import { gradingEn } from './t-grading.en';
 import { builderEn } from './t-builder.en';
+import { versionsEn } from './t-versions.en';
 import { assessEn } from './t-assess.en';
 import { teachEn } from './t-teach.en';
 import { peopleEn } from './a-people.en';
@@ -33,6 +34,7 @@ export const en = {
   ...privacyEn,
   ...gradingEn,
   ...builderEn,
+  ...versionsEn,
   ...assessEn,
   ...teachEn,
   ...peopleEn,
@@ -135,6 +137,10 @@ export const en = {
   'login.mfaPlaceholder': '6-digit code or recovery code',
   'login.mfaHelp': 'Open your authenticator app, or enter one of your single-use recovery codes.',
   'login.remember': 'Remember this workstation',
+  'login.passkey': 'Sign in with a passkey',
+  'login.passkeyBusy': 'Waiting for your passkey...',
+  'login.passkeyFailed': 'Passkey sign-in did not work. Try again or use your password.',
+  'login.passkeyUnsupported': 'This browser does not support passkeys.',
   'login.submit': 'Sign In',
   'login.submitting': 'Signing In...',
   'login.sso': 'Sign in with single sign-on',

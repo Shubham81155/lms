@@ -7,6 +7,7 @@ import { communityHi } from './s-community.hi';
 import { privacyHi } from './s-privacy.hi';
 import { gradingHi } from './t-grading.hi';
 import { builderHi } from './t-builder.hi';
+import { versionsHi } from './t-versions.hi';
 import { assessHi } from './t-assess.hi';
 import { teachHi } from './t-teach.hi';
 import { peopleHi } from './a-people.hi';
@@ -34,6 +35,7 @@ export const hi: Record<MessageKey, string> = {
   ...privacyHi,
   ...gradingHi,
   ...builderHi,
+  ...versionsHi,
   ...assessHi,
   ...teachHi,
   ...peopleHi,
@@ -133,6 +135,10 @@ export const hi: Record<MessageKey, string> = {
   'login.mfaPlaceholder': '6 अंकों का कोड या रिकवरी कोड',
   'login.mfaHelp': 'अपना ऑथेंटिकेटर ऐप खोलें, या अपने एक-बार उपयोग वाले रिकवरी कोड में से कोई एक दर्ज करें।',
   'login.remember': 'इस कंप्यूटर को याद रखें',
+  'login.passkey': 'पासकी से साइन इन करें',
+  'login.passkeyBusy': 'आपकी पासकी की प्रतीक्षा है...',
+  'login.passkeyFailed': 'पासकी से साइन-इन नहीं हो सका। दोबारा कोशिश करें या अपने पासवर्ड का उपयोग करें।',
+  'login.passkeyUnsupported': 'यह ब्राउज़र पासकी का समर्थन नहीं करता।',
   'login.submit': 'साइन इन करें',
   'login.submitting': 'साइन इन हो रहा है...',
   'login.sso': 'सिंगल साइन-ऑन से साइन इन करें',

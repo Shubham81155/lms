@@ -9,6 +9,8 @@ import {
   ClipboardList,
   Copy,
   FileCheck,
+  FileUp,
+  History,
   Megaphone,
   MessageSquare,
   Settings2,
@@ -22,7 +24,19 @@ import { useT } from '@/lib/i18n';
 
 /** The per-course tools a dashboard can open. */
 export type CourseTool =
-  'content' | 'settings' | 'copy' | 'announcements' | 'learners' | 'assessments' | 'grading' | 'gradebook' | 'forum' | 'live' | 'calendar';
+  | 'content'
+  | 'settings'
+  | 'copy'
+  | 'versions'
+  | 'import'
+  | 'announcements'
+  | 'learners'
+  | 'assessments'
+  | 'grading'
+  | 'gradebook'
+  | 'forum'
+  | 'live'
+  | 'calendar';
 
 type ToolDef = { key: CourseTool; label: string; icon: LucideIcon; editorsOnly?: boolean };
 
@@ -30,6 +44,8 @@ const TOOLS: ToolDef[] = [
   { key: 'content', label: 'Content', icon: BookOpen, editorsOnly: true },
   { key: 'settings', label: 'Settings', icon: Settings2, editorsOnly: true },
   { key: 'copy', label: 'Copy', icon: Copy, editorsOnly: true },
+  { key: 'versions', label: 'Versions', icon: History },
+  { key: 'import', label: 'Import', icon: FileUp, editorsOnly: true },
   { key: 'announcements', label: 'Announce', icon: Megaphone },
   { key: 'learners', label: 'Learners', icon: Users },
   { key: 'assessments', label: 'Quizzes & assignments', icon: ClipboardList },
