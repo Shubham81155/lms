@@ -8,6 +8,7 @@ import { HttpError } from './http';
 import { logAuditEvent } from './audit';
 import { logger } from './logger';
 import { invalidateTenantSessions, PAYMENT_LAPSED } from './session';
+import { invalidate } from './cache';
 import { startPeriodicJob, stopPeriodicJobs, withJobLock } from './job-lock';
 import { computeGst, invoicePdf, nextInvoiceNumber, sellerParty, type Party } from './billing-invoice';
 import { razorpay, razorpayConfigured, validWebhookSignature } from './razorpay';
@@ -641,6 +642,7 @@ export async function handleWebhook(
   });
 
   if (result.status === 'handled') {
+    await invalidate(tenantId, 'tenant-config'); // the plan (tier) may have changed
     if (result.sessions) invalidateTenantSessions(tenantId);
     await auditBilling(tenantId, 'BILLING_EVENT', { ...result.changes, razorpaySubscriptionId: sub.id });
   }
@@ -687,6 +689,7 @@ export async function assignPlan(tenantId: string, input: { planId: string | nul
     await tx.subscription.upsert({ where: { tenantId }, create: { tenantId, ...data }, update: data });
     return applyPlan(tx, tenantId, plan, seats);
   });
+  await invalidate(tenantId, 'tenant-config'); // the plan (tier) changed
   if (reopened) invalidateTenantSessions(tenantId);
   await auditBilling(tenantId, 'PLAN_ASSIGNED', { tenant: tenant.slug, plan: plan.code, seats, reopened }, actor);
 }

@@ -12,6 +12,11 @@ function redis(): Redis | null {
   return client;
 }
 
+/** The shared Redis client, or null when no Redis is configured (and in tests). Also used by lib/cache.ts. */
+export function sharedRedis(): Redis | null {
+  return redis();
+}
+
 /** Closes the shared Redis client during graceful shutdown. */
 export async function closeRedis(): Promise<void> {
   if (!client) return;

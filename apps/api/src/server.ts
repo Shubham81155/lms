@@ -14,7 +14,8 @@ import { lookupTenant } from './lib/tenant';
 import { TENANT_SUSPENDED_MESSAGE, tenantIsBlocked } from './lib/session';
 import { ORG_SLUG } from './lib/organizations';
 import { baseDomainHost, hstsHeaderFor, isUnderBaseDomain, platformHostnames } from './lib/platform-hosts';
-import { tenantFeatures } from './lib/features';
+import { resolveFeatures } from './lib/features';
+import { readThrough } from './lib/cache';
 import * as rateLimitStoreModule from './lib/rate-limit-store';
 import { rateLimitStore, redisHealthy } from './lib/rate-limit-store';
 import { httpMetrics, metricsHandler } from './lib/metrics';
@@ -254,32 +255,41 @@ app.get('/api/v1/tenant/config', async (req: Request, res: Response) => {
     // A suspended organisation still exists: say so, rather than that nobody uses the address.
     if (tenantIsBlocked(resolved.status)) return res.status(403).json({ error: TENANT_SUSPENDED_MESSAGE, code: 'TENANT_SUSPENDED' });
 
-    const tenant = await prisma.tenant.findUnique({
-      where: { id: resolved.id },
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        logoUrl: true,
-        faviconUrl: true,
-        primaryColor: true,
-        secondaryColor: true,
-      },
+    // Public, identical for every visitor of the organisation and read on every page load of its login screen: the one
+    // hot read-mostly endpoint that is cached (lib/cache.ts; Redis only, 30 s). The tenant is still resolved above on
+    // every request, so a suspension takes effect at once; the branding and plan flags below are removed from the cache
+    // by whoever changes them (PATCH /admin/tenant, the operator plan update, billing).
+    const body = await readThrough(resolved.id, 'tenant-config', 'v1', 30, async () => {
+      const tenant = await prisma.tenant.findUnique({
+        where: { id: resolved.id },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          logoUrl: true,
+          faviconUrl: true,
+          primaryColor: true,
+          secondaryColor: true,
+          tier: true,
+          featureFlags: true,
+        },
+      });
+      if (!tenant) return undefined;
+      return {
+        tenantId: tenant.id,
+        slug: tenant.slug,
+        name: tenant.name,
+        theme: {
+          primaryColor: tenant.primaryColor,
+          secondaryColor: tenant.secondaryColor,
+          logoUrl: tenant.logoUrl,
+          faviconUrl: tenant.faviconUrl,
+        },
+        features: resolveFeatures(tenant.tier, tenant.featureFlags),
+      };
     });
-    if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
-
-    return res.json({
-      tenantId: tenant.id,
-      slug: tenant.slug,
-      name: tenant.name,
-      theme: {
-        primaryColor: tenant.primaryColor,
-        secondaryColor: tenant.secondaryColor,
-        logoUrl: tenant.logoUrl,
-        faviconUrl: tenant.faviconUrl,
-      },
-      features: await tenantFeatures(tenant.id),
-    });
+    if (!body) return res.status(404).json({ error: 'Tenant not found' });
+    return res.json(body);
   } catch (error) {
     logger.error({ err: error }, 'Error in GET /api/v1/tenant/config');
     return res.status(500).json({ error: 'Failed to load tenant configuration' });

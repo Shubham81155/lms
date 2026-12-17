@@ -6,6 +6,7 @@ import { logAuditEvent, normalizeIp, pick } from '../lib/audit';
 import { authenticateJWT, requireRole, tenantIdOf } from '../middleware/auth';
 import { EnrollmentStatus, type Prisma } from '@enterprise-lms/database';
 import { HttpError, route } from '../lib/http';
+import { invalidate } from '../lib/cache';
 import { httpUrl, idSchema, pageMeta, parseBody, parseQuery } from '../lib/validate';
 
 const router = Router();
@@ -101,6 +102,7 @@ router.patch(
       },
     });
 
+    await invalidate(tenantId, 'tenant-config'); // the public branding read (GET /api/v1/tenant/config) is cached
     await logAuditEvent({
       tenantId,
       userId: req.user!.id,

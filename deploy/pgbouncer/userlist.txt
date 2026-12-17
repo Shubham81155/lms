@@ -1,0 +1,3 @@
+; Dev-only credentials, matching deploy/init-db.sql. Format: "user" "password-or-SCRAM-verifier".
+; Replace the value with the role's SCRAM verifier in production (docs/deployment/pgbouncer.md).
+"lms_app" "lms_app_dev_password"

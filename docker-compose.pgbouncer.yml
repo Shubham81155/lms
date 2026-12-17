@@ -1,0 +1,23 @@
+# OPTIONAL: put PgBouncer (transaction pooling) between the API and PostgreSQL in the local/demo stack.
+#   docker compose -f docker-compose.yml -f docker-compose.pgbouncer.yml up --build
+# Only the API's runtime connection goes through it. Migrations keep using the "db" service directly (they take
+# session-level advisory locks, which a transaction pooler does not support). Read docs/deployment/pgbouncer.md first.
+services:
+  pgbouncer:
+    # Tested with PgBouncer 1.26.1; pin an exact tag for production.
+    image: edoburu/pgbouncer:latest
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - ./deploy/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./deploy/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    restart: unless-stopped
+
+  api:
+    depends_on:
+      pgbouncer: { condition: service_started }
+    environment:
+      # pgbouncer=true: Prisma sends no named prepared statements (they do not survive transaction pooling).
+      # connection_limit: connections this API process opens TO PgBouncer (cheap); the real database connections are
+      # PgBouncer's default_pool_size, shared by every API instance.
+      DATABASE_URL: postgresql://lms_app:lms_app_dev_password@pgbouncer:6432/enterprise_lms?schema=public&pgbouncer=true&connection_limit=20
