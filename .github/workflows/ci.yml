@@ -144,6 +144,96 @@ jobs:
           API_URL: http://localhost:4000
         run: npm run build -w @enterprise-lms/web
 
+  # Browser smoke suite (apps/web/e2e) against the real stack: PostgreSQL 16, migrations, the demo seed, the API
+  # and a production `next start`. Redis is optional for the API and left out. Playwright's report is uploaded
+  # when the suite fails.
+  e2e:
+    name: Browser smoke tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: enterprise_lms
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d enterprise_lms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/enterprise_lms?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/enterprise_lms?schema=public
+      # Throwaway values for this job only (the API refuses placeholders and short secrets).
+      JWT_SECRET: ci-e2e-jwt-secret-0123456789-abcdefghijklmnopqrstuvwxyz
+      PII_ENCRYPTION_KEY: 9f2c4b7a1e8d3c6f5a0b9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b
+      SEED_PASSWORD: Password123!
+      DEFAULT_TENANT_SLUG: harvard
+      CORS_ORIGINS: http://127.0.0.1:3000
+      APP_URL: http://127.0.0.1:3000
+      TRUST_PROXY: '1'
+      API_URL: http://127.0.0.1:4000
+      PORT: '4000'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Generate Prisma client
+        run: npm run db:generate -w @enterprise-lms/database
+      - name: Build workspace packages
+        run: npm run build -w @enterprise-lms/security && npm run build -w @enterprise-lms/database
+      - name: Migrate and seed the demo tenant (harvard, student@gurugyan.edu, ...)
+        run: |
+          npm run db:deploy -w @enterprise-lms/database
+          npm run db:seed -w @enterprise-lms/database
+      - name: Build API and web
+        run: |
+          npm run build -w @enterprise-lms/api
+          npm run build -w @enterprise-lms/web
+      - name: Start API and web
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-logs"
+          (cd apps/api && nohup node dist/server.js > "$RUNNER_TEMP/e2e-logs/api.log" 2>&1 &)
+          # PORT=4000 is for the API only; next start must not inherit it.
+          (cd apps/web && PORT=3000 nohup npx next start -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/e2e-logs/web.log" 2>&1 &)
+          npx --yes wait-on@8 -t 120000 http://127.0.0.1:4000/ready http://127.0.0.1:3000/login \
+            || { tail -n 50 "$RUNNER_TEMP"/e2e-logs/*.log; exit 1; }
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Run the smoke suite
+        run: npx playwright test
+        working-directory: apps/web
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_EMAIL: student@gurugyan.edu
+          E2E_PASSWORD: Password123!
+          E2E_EXPECTED_PATH: /student
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Upload server logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-server-logs
+          path: ${{ runner.temp }}/e2e-logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
   # Builds every production image from docker-compose.prod.yml (no push) so a broken Dockerfile fails here
   # instead of at deploy time. Runs in parallel with the other jobs; the matrix legs build in parallel too.
   # Layers are cached in the GitHub Actions cache, one scope per image.

@@ -1,2 +1,6 @@
 # MediaPipe runtime, copied from node_modules by scripts/copy-proctoring-assets.mjs
 /public/proctoring/wasm/
+
+# Playwright output (e2e/)
+/playwright-report/
+/test-results/

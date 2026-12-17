@@ -15,7 +15,7 @@ test.describe('Enterprise LMS Web Smoke Suite', () => {
   });
 
   test('API proxy exposes Content-Security-Policy and X-Content-Type-Options security headers', async ({ page }) => {
-    const res = await page.request.get('/api/v1/health');
+    const res = await page.request.get('/api/v1/tenant/config');
     expect(res.ok()).toBe(true);
 
     const headers = res.headers();

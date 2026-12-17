@@ -7,22 +7,17 @@ End-to-end browser smoke tests for `@enterprise-lms/web` verifying:
 3. **Sign-in & httpOnly cookie**: Submitting institutional credentials sets an `httpOnly` `lms_token` (or `__Host-lms_token`) cookie and redirects to the role-appropriate portal.
 4. **Notification Center**: Authenticated shell navigation opens and closes the `Notification Center` popover.
 
-> **Note on file format (`.mjs`)**: `@playwright/test` is intentionally not pinned in `package.json` / `package-lock.json` to keep CI `npm ci` lean until browser E2E runs are added to CI. Using ESM JavaScript (`playwright.config.mjs` and `e2e/smoke.spec.mjs`) with JSDoc types keeps `tsc --noEmit -p apps/web` and `npm run lint` passing cleanly without altering `tsconfig.json`.
+> **Note on file format (`.mjs`)**: `@playwright/test` is a devDependency of `apps/web`. The config and spec are ESM JavaScript (`playwright.config.mjs`, `e2e/smoke.spec.mjs`) with JSDoc types, so `tsc --noEmit -p apps/web` and `npm run lint` pass without changes to `tsconfig.json`.
 
 ## Prerequisites
 
-1. Start PostgreSQL, the API (`apps/api`, default `http://localhost:4000`), and the Web app (`apps/web`, default `http://localhost:3000`).
-2. Seed the demo/test users (e.g. `student@gurugyan.edu` / `Password123!` on the target tenant).
-3. Install Playwright locally (without modifying `package-lock.json`) or run via `npx`:
+1. Start PostgreSQL, the API (`apps/api`, default `http://localhost:4000`), and the Web app (`apps/web`, default `http://localhost:3000`). Redis is not needed.
+2. Seed the demo users: `SEED_PASSWORD='Password123!' npm run db:seed -w @enterprise-lms/database` (after `db:deploy`, with `DIRECT_URL` pointing at the database). This creates `student@gurugyan.edu`, `teacher@gurugyan.edu` and `admin@gurugyan.edu` on the `harvard` tenant (the API's `DEFAULT_TENANT_SLUG`) with `SEED_PASSWORD`.
+3. Install the browser once: `npx playwright install chromium` (add `--with-deps` on a fresh Linux machine).
 
-```bash
-# Option A: ephemeral install (does not alter package.json / package-lock.json)
-npm install --no-save @playwright/test
-npx playwright install chromium
+## CI
 
-# Option B: install as devDependency in apps/web when ready to wire into CI
-npm install -D -w @enterprise-lms/web @playwright/test
-```
+The `e2e` job in `.github/workflows/ci.yml` does all of the above on every push and pull request: a `postgres:16` service, `db:deploy`, `db:seed`, `next build` plus `next start`, the compiled API, then `npx playwright test` in `apps/web`. On failure it uploads `playwright-report/` and `test-results/` (traces, screenshots) as the `playwright-report` artifact, and the API and web logs as `e2e-server-logs`.
 
 ## Running the Smoke Suite
 
