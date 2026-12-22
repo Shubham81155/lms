@@ -120,7 +120,7 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
         {cats.map((c, i) => (
           <div key={i} className="flex items-center gap-2">
             <input
-              className={`${inputClass} flex-1`}
+              className={`${inputClass} min-w-0 flex-1`}
               aria-label={t('grading.gb.catName', { n: i + 1 })}
               value={c.name}
               disabled={!canEdit}
@@ -128,7 +128,7 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
               onChange={(e) => setCats((p) => p.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
             />
             <input
-              className={`${inputClass} w-24`}
+              className={`${inputClass} w-20 shrink-0 sm:w-24`}
               aria-label={t('grading.gb.catWeight', { n: i + 1 })}
               type="number"
               min={0.01}
@@ -140,7 +140,7 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
             />
             <span className="text-xs text-ink-subtle">%</span>
             <button
-              className={ghostBtnClass}
+              className={`${ghostBtnClass} shrink-0`}
               disabled={!canEdit}
               aria-label={t('grading.gb.catRemove', { n: i + 1 })}
               onClick={() => setCats((p) => p.filter((_, j) => j !== i))}
@@ -174,12 +174,12 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
             key={`${i.type}:${i.id}`}
             className="flex items-center justify-between gap-3 bg-canvas border border-line rounded-xl px-3 py-2"
           >
-            <div className="text-xs text-ink">
+            <div className="min-w-0 break-words text-xs text-ink">
               <span className="text-[10px] font-bold text-ink-subtle mr-2">{t.dyn(`grading.type.${i.type}`, i.type)}</span>
               {i.title}
             </div>
             <select
-              className={inputClass}
+              className={`${inputClass} max-w-[50%] shrink-0`}
               aria-label={t('grading.gb.categoryFor', { title: i.title })}
               disabled={!canEdit}
               value={assign[`${i.type}:${i.id}`] ?? ''}
@@ -208,9 +208,9 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
         <h4 id="curve-h" className="text-xs font-bold uppercase tracking-wider text-ink">
           {t('grading.gb.curve')}
         </h4>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
-            className={inputClass}
+            className={`${inputClass} max-w-full`}
             aria-label={t('grading.gb.curveMethod')}
             disabled={!canEdit}
             value={method}

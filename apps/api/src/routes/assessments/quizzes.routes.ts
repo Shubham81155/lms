@@ -9,7 +9,7 @@ import { idSchema, parseBody } from '../../lib/validate';
 import { requireContentAccess, requireCourseEditor } from '../../lib/access';
 import { QuestionInput, validateQuestion, withOptionIds } from '../../lib/questions';
 import { REVIEW_POLICIES } from '../../lib/deadlines';
-import { loadQuiz, openAttempt, parseQuestionOptions, seesAnswerKeys, shuffled } from './shared';
+import { loadQuiz, openAttempt, parseQuestionOptions, seesAnswerKeys, shuffledFor } from './shared';
 
 const quizFields = {
   title: z.string().trim().min(1).max(255),
@@ -141,7 +141,9 @@ export function registerQuizzesRoutes(router: Router): void {
       // The paper stays closed until the quiz opens and, when timed, until the clock runs (POST .../start).
       const notOpenYet = !!quiz.availableFrom && new Date() < quiz.availableFrom;
       const visible = attempt || (!notOpenYet && !quiz.timeLimitMins) ? quiz.questions : [];
-      const ordered = quiz.randomizeQuestions ? shuffled(visible) : visible;
+      // Each attempt has its own order, which stays the same when the attempt is continued.
+      const seed = attempt?.id ?? `${quiz.id}:${req.user!.id}:${attemptsUsed}`;
+      const ordered = quiz.randomizeQuestions ? shuffledFor(seed, visible) : visible;
       const questions = ordered.map((q) => ({
         id: q.id,
         questionText: q.questionText,

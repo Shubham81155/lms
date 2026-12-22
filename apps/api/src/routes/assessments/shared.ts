@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { Request } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
@@ -82,11 +83,11 @@ export function assertCanTake(access: CourseAccess) {
   }
 }
 
-export const shuffled = <T>(items: T[]): T[] => {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
+/**
+ * A random-looking order that is always the same for one seed, so a learner who continues an attempt finds every
+ * question where it was. A question added or removed meanwhile does not move the others.
+ */
+export const shuffledFor = <T extends { id: string }>(seed: string, items: T[]): T[] => {
+  const rank = new Map(items.map((i) => [i.id, createHash('sha256').update(`${seed}:${i.id}`).digest('hex')]));
+  return [...items].sort((a, b) => (rank.get(a.id)! < rank.get(b.id)! ? -1 : 1));
 };

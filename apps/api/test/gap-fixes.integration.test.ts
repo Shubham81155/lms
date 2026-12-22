@@ -128,6 +128,32 @@ describe('exams', () => {
     expect((await (await as('teacher')).get('/api/v1/quizzes/hidden')).body.data.questions).toHaveLength(1);
   });
 
+  it('gives each attempt its own question order, which stays the same when the attempt is continued', async () => {
+    await quiz('mixed', { timeLimitMins: 10, maxAttempts: 1 });
+    await admin.quizQuestion.createMany({
+      data: Array.from({ length: 11 }, (_, i) => ({
+        id: `mixed-${i}`,
+        quizId: 'mixed',
+        questionText: `Q${i}`,
+        questionType: 'ESSAY' as const,
+        orderIndex: i + 1,
+      })),
+    });
+    const order = async (agent: Awaited<ReturnType<typeof as>>) =>
+      (await agent.get('/api/v1/quizzes/mixed')).body.data.questions.map((q: { id: string }) => q.id);
+    const [s1, s2] = [await as('s1'), await as('s2')];
+    for (const s of [s1, s2]) await s.post('/api/v1/quizzes/mixed/start');
+    const first = await order(s1);
+    expect(first).toHaveLength(12);
+    for (let i = 0; i < 3; i++) expect(await order(s1)).toEqual(first);
+    // Twelve questions: two attempts sharing an order by chance is one in 479 million.
+    expect(await order(s2)).not.toEqual(first);
+    expect([...(await order(s2))].sort()).toEqual([...first].sort());
+
+    await admin.quiz.update({ where: { id: 'mixed' }, data: { randomizeQuestions: false } });
+    expect((await order(s1)).slice(0, 3)).toEqual(['mixed-q', 'mixed-0', 'mixed-1']);
+  });
+
   it('hides the questions before the quiz opens', async () => {
     await quiz('tomorrow', { availableFrom: new Date(Date.now() + DAY) });
     const s1 = await as('s1');
