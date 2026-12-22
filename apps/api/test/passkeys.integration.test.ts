@@ -247,7 +247,7 @@ describe('passkey registration and management', () => {
 });
 
 describe('passkey sign-in', () => {
-  it('signs in usernameless and after an e-mail, issuing the normal session and updating the counter', async () => {
+  it('signs in usernameless, issuing the normal session and updating the counter', async () => {
     const { auth } = await addPasskey(await login('alice'));
 
     const usernameless = await signIn(auth);
@@ -257,9 +257,10 @@ describe('passkey sign-in', () => {
     expect((await usernameless.agent.get('/api/v1/auth/me')).status).toBe(200);
     expect(usernameless.start.body.data.options.allowCredentials).toBeUndefined();
 
+    // An e-mail sent by an older page is ignored: answering with its passkeys would reveal the account.
     const withEmail = await signIn(auth, { email: 'alice@x.edu' });
     expect(withEmail.res.status).toBe(200);
-    expect(withEmail.start.body.data.options.allowCredentials).toHaveLength(1);
+    expect(withEmail.start.body.data.options.allowCredentials).toBeUndefined();
 
     const stored = await admin.passkey.findFirstOrThrow({ where: { userId: 'alice' } });
     expect(stored.counter).toBe(2);
@@ -268,7 +269,10 @@ describe('passkey sign-in', () => {
   });
 
   it('does not reveal whether an e-mail has an account', async () => {
-    const known = await request(app).post('/api/v1/auth/passkeys/login/options').set('x-tenant-id', 'harvard').send({ email: 'bob@x.edu' });
+    const known = await request(app)
+      .post('/api/v1/auth/passkeys/login/options')
+      .set('x-tenant-id', 'harvard')
+      .send({ email: 'alice@x.edu' });
     const unknown = await request(app)
       .post('/api/v1/auth/passkeys/login/options')
       .set('x-tenant-id', 'harvard')
@@ -342,6 +346,52 @@ describe('passkey sign-in', () => {
     expect(
       (await (await login('alice')).get('/api/v1/auth/passkeys')).body.data.every((p: { name: string }) => p.name !== 'Carol key')
     ).toBe(true);
+  });
+
+  it('a password reset removes the passkeys, by link or by an administrator; changing your own password keeps them', async () => {
+    const user = (id: string, role: 'STUDENT' | 'TENANT_ADMIN') =>
+      admin.user.create({
+        data: {
+          id,
+          tenantId: 't-h',
+          email: `${id}@x.edu`,
+          firstName: id,
+          lastName: 'L',
+          role,
+          passwordHash: bcrypt.hashSync(PASSWORD, 4),
+          emailVerified: true,
+        },
+      });
+    await user('resetter', 'STUDENT');
+    await user('reset-admin', 'TENANT_ADMIN');
+    const next = 'AnotherHorse2!';
+
+    const agent = await login('resetter');
+    const first = await addPasskey(agent);
+    const own = await agent.post('/api/v1/auth/change-password').send({ currentPassword: PASSWORD, newPassword: next });
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+    expect((await signIn(first.auth)).res.status).toBe(200);
+
+    const byAdmin = await (await login('reset-admin')).post('/api/v1/users/resetter/password').send({ newPassword: PASSWORD });
+    expect(byAdmin.status, JSON.stringify(byAdmin.body)).toBe(200);
+    expect((await signIn(first.auth)).res.status).toBe(401);
+
+    const second = await addPasskey(await login('resetter'));
+    const token = 'reset-token-0123456789-abcdef';
+    await admin.passwordResetToken.create({
+      data: {
+        tenantId: 't-h',
+        userId: 'resetter',
+        tokenHash: crypto.createHash('sha256').update(token).digest('hex'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const byLink = await request(app).post('/api/v1/auth/reset-password').send({ token, password: next });
+    expect(byLink.status, JSON.stringify(byLink.body)).toBe(200);
+    expect((await signIn(second.auth)).res.status).toBe(401);
+    // Nobody else's passkeys were touched.
+    expect(await admin.passkey.count({ where: { userId: 'resetter' } })).toBe(0);
+    expect(await admin.passkey.count({ where: { userId: 'alice' } })).toBeGreaterThan(0);
   });
 
   it('limits an account to 10 passkeys', async () => {

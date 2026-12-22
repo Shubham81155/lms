@@ -25,6 +25,7 @@ const MAX_CACHE_ENTRIES = 200;
 
 const responseCache = new Map<string, CacheEntry>();
 const inflightRequests = new Map<string, Promise<unknown>>();
+let cacheEpoch = 0;
 
 function buildCacheKey(path: string, params?: Record<string, string | number | undefined>): string {
   if (!params) return path;
@@ -50,7 +51,9 @@ function setCacheEntry(key: string, data: unknown): void {
  */
 export function invalidateApiCache(prefix?: string): void {
   if (!prefix) {
+    cacheEpoch++; // what is still loading was asked for before this, perhaps by someone who has signed out
     responseCache.clear();
+    inflightRequests.clear();
     return;
   }
   for (const key of responseCache.keys()) {
@@ -60,15 +63,35 @@ export function invalidateApiCache(prefix?: string): void {
   }
 }
 
-function fetchWithDedup<T>(key: string, path: string, params: Record<string, string | number | undefined>, force: boolean): Promise<T> {
+type Params = Record<string, string | number | undefined>;
+
+const PAGE_SIZE = 100; // the API's maximum
+const MAX_PAGES = 50;
+
+/** Every row of a paginated list, for screens that would otherwise silently stop at the first 100. */
+export async function fetchAllPages<R>(path: string, params: Params = {}): Promise<{ data: R[]; pagination: { total: number } }> {
+  const rows = new Map<string, R>(); // by id: rows shift between pages when something is added meanwhile
+  let total = 0;
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res = await api.get<{ data: (R & { id: string })[]; pagination?: { total: number; totalPages: number } }>(path, {
+      params: { ...params, page, limit: PAGE_SIZE },
+    });
+    for (const row of res.data) rows.set(row.id, row);
+    total = res.pagination?.total ?? rows.size;
+    if (page >= (res.pagination?.totalPages ?? 1)) break;
+  }
+  return { data: [...rows.values()], pagination: { total } };
+}
+
+function fetchWithDedup<T>(key: string, load: () => Promise<T>, force: boolean): Promise<T> {
   if (!force) {
     const existing = inflightRequests.get(key);
     if (existing) return existing as Promise<T>;
   }
-  const promise = api
-    .get<T>(path, { params })
+  const epoch = cacheEpoch;
+  const promise = load()
     .then((res) => {
-      setCacheEntry(key, res);
+      if (epoch === cacheEpoch) setCacheEntry(key, res);
       return res;
     })
     .finally(() => {
@@ -83,10 +106,11 @@ function fetchWithDedup<T>(key: string, path: string, params: Record<string, str
 /**
  * Loads one GET endpoint with lightweight SWR caching and in-flight deduplication, and exposes
  * `reload`. `path = null` skips the request (for data that depends on a selection not made yet).
+ * `allPages` loads a whole paginated list instead of one page.
  */
-export function useApiData<T>(path: string | null, params?: Record<string, string | number | undefined>) {
+export function useApiData<T>(path: string | null, params?: Params, { allPages = false }: { allPages?: boolean } = {}) {
   const paramsJson = JSON.stringify(params ?? {});
-  const cacheKey = path === null ? null : buildCacheKey(path, JSON.parse(paramsJson) as Record<string, string | number | undefined>);
+  const cacheKey = path === null ? null : buildCacheKey(path, JSON.parse(paramsJson) as Params) + (allPages ? '#all' : '');
 
   const [data, setData] = useState<T | null>(() => {
     if (!cacheKey) return null;
@@ -123,7 +147,7 @@ export function useApiData<T>(path: string | null, params?: Record<string, strin
         return;
       }
 
-      const parsedParams = JSON.parse(paramsJson) as Record<string, string | number | undefined>;
+      const parsedParams = JSON.parse(paramsJson) as Params;
       const cached = !force ? responseCache.get(cacheKey) : undefined;
       const age = cached ? Date.now() - cached.storedAt : Infinity;
 
@@ -140,7 +164,11 @@ export function useApiData<T>(path: string | null, params?: Record<string, strin
         if (force) {
           responseCache.delete(cacheKey);
         }
-        const res = await fetchWithDedup<T>(cacheKey, path, parsedParams, force);
+        const res = await fetchWithDedup<T>(
+          cacheKey,
+          () => (allPages ? (fetchAllPages(path, parsedParams) as Promise<T>) : api.get<T>(path, { params: parsedParams })),
+          force
+        );
         if (!alive.current || activeKeyRef.current !== cacheKey) return;
         setData(res);
         setError(null);
@@ -153,7 +181,7 @@ export function useApiData<T>(path: string | null, params?: Record<string, strin
         if (alive.current && activeKeyRef.current === cacheKey) setIsLoading(false);
       }
     },
-    [path, cacheKey, paramsJson]
+    [path, cacheKey, paramsJson, allPages]
   );
 
   useEffect(() => {

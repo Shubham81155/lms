@@ -9,9 +9,11 @@ import { DAY, type Assignment, type Submission } from './types';
 
 export const SubmissionsTab: React.FC<{ assignment: Assignment; canGrade: boolean }> = ({ assignment, canGrade }) => {
   const t = useT();
-  const { data, isLoading, error, reload } = useApiData<{ data: Submission[] }>(`/api/v1/assignments/${assignment.id}/submissions`, {
-    limit: 100,
-  });
+  const { data, isLoading, error, reload } = useApiData<{ data: Submission[] }>(
+    `/api/v1/assignments/${assignment.id}/submissions`,
+    {},
+    { allPages: true }
+  );
   const [active, setActive] = useState<string | null>(null);
   const list = data?.data ?? [];
   const current = list.find((s) => s.id === active) ?? list.find((s) => !s.gradedAt) ?? list[0];

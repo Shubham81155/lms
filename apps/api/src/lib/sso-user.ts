@@ -62,6 +62,8 @@ export async function resolveSsoUser(id: SsoIdentity): Promise<SsoResolution> {
       return { ok: false, reason: 'account is bound to a different identity' };
     }
   }
+  // The identity provider is chosen by a TENANT_ADMIN, who must not gain a role above their own by vouching for it.
+  if (user.role === 'SUPER_ADMIN') return { ok: false, reason: 'super administrators cannot use single sign-on' };
   if (user.status !== 'ACTIVE') return { ok: false, reason: `account is ${user.status.toLowerCase()}` };
   if (user.lockedUntil && user.lockedUntil > new Date()) return { ok: false, reason: 'account locked' };
 

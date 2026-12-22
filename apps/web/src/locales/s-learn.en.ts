@@ -113,6 +113,7 @@ export const learnEn = {
   'learn.quiz.allAttemptsUsed': 'You have used all your attempts.',
   'learn.quiz.starting': 'Starting…',
   'learn.quiz.start': 'Start',
+  'learn.quiz.resume': 'Continue your attempt',
   'learn.quiz.returnFullscreen': 'Return to full screen',
   'learn.quiz.yourCamera': 'Your camera',
   'learn.quiz.cameraOn': 'Camera on',

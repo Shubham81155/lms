@@ -9,15 +9,18 @@ import { idSchema, pageMeta, parseBody, parseQuery } from '../../lib/validate';
 import { requireContentAccess, requireCourseStaff } from '../../lib/access';
 import { config } from '../../config';
 import { notify } from '../../lib/notify';
+import { reopenCourseGrade } from '../../lib/course-grade';
 import { answersRevealed, assertQuizOpen, extensionFor, personalDue } from '../../lib/deadlines';
 import { VERBS, recordStatement } from '../../lib/xapi';
 import { dispatchWebhook } from '../../lib/webhooks';
 import { MANUAL_TYPES, QuestionType as GradingType, gradeQuiz, hasPassed, normalizeAnswers } from '../../lib/grading';
 import {
-  TIME_LIMIT_GRACE_SECONDS,
   StoredGradingEntry,
   assertCanTake,
+  attemptDeadline,
+  attemptExpired,
   loadQuiz,
+  openAttempt,
   parseQuestionOptions,
   parseStoredAnswers,
   seesAnswerKeys,
@@ -35,9 +38,6 @@ export const submitSchema = z.object({
 export const manualGradeSchema = z.object({
   grades: z.record(z.string().max(64), z.number().min(0).max(1000)),
 });
-
-const expiryOf = (startedAt: Date, timeLimitMins: number | null) =>
-  timeLimitMins ? new Date(startedAt.getTime() + (timeLimitMins * 60 + TIME_LIMIT_GRACE_SECONDS) * 1000) : null;
 
 /** An attempt left open past its time limit is closed with no score so it still counts as used. */
 async function closeExpiredAttempt(submissionId: string) {
@@ -67,10 +67,16 @@ export function registerQuizSubmissionsRoutes(router: Router): void {
       // An attempt already under way may be resumed; a new one needs the quiz to be open.
       if (!open) assertQuizOpen(quiz, await extensionFor(userId, { quizId: quiz.id }));
       if (open) {
-        const expiresAt = expiryOf(open.startedAt, quiz.timeLimitMins);
-        if (!expiresAt || expiresAt > new Date()) {
+        if (!attemptExpired(open.startedAt, quiz.timeLimitMins)) {
           return res.status(200).json({
-            data: { submissionId: open.id, attemptNumber: open.attemptNumber, startedAt: open.startedAt, expiresAt, resumed: true },
+            data: {
+              submissionId: open.id,
+              attemptNumber: open.attemptNumber,
+              startedAt: open.startedAt,
+              expiresAt: attemptDeadline(open.startedAt, quiz.timeLimitMins),
+              serverTime: new Date(),
+              resumed: true,
+            },
           });
         }
         await closeExpiredAttempt(open.id);
@@ -106,7 +112,8 @@ export function registerQuizSubmissionsRoutes(router: Router): void {
           submissionId: attempt.id,
           attemptNumber: attempt.attemptNumber,
           startedAt: attempt.startedAt,
-          expiresAt: expiryOf(attempt.startedAt, quiz.timeLimitMins),
+          expiresAt: attemptDeadline(attempt.startedAt, quiz.timeLimitMins),
+          serverTime: new Date(),
           resumed: false,
         },
       });
@@ -130,8 +137,7 @@ export function registerQuizSubmissionsRoutes(router: Router): void {
 
     if (quiz.timeLimitMins) {
       if (!open) throw new HttpError(400, 'This quiz is timed: start an attempt before submitting');
-      const expiresAt = expiryOf(open.startedAt, quiz.timeLimitMins)!;
-      if (expiresAt < new Date()) {
+      if (attemptExpired(open.startedAt, quiz.timeLimitMins)) {
         await closeExpiredAttempt(open.id);
         throw new HttpError(400, 'The time limit for this attempt has passed');
       }
@@ -315,7 +321,9 @@ export function registerQuizSubmissionsRoutes(router: Router): void {
       const used = await prisma.quizSubmission.count({ where: { quizId: quiz.id, userId: sub.userId } });
       const closesAt = personalDue(quiz.dueAt, await extensionFor(sub.userId, { quizId: quiz.id }));
       const policy = staff ? 'ANSWERS' : quiz.reviewPolicy;
-      const reveal = staff || answersRevealed(quiz.reviewPolicy, quiz.maxAttempts - used, closesAt);
+      // Never while another attempt is under way: it counts as used, but its answers can still be changed.
+      const reveal =
+        staff || (answersRevealed(quiz.reviewPolicy, quiz.maxAttempts - used, closesAt) && !(await openAttempt(quiz, sub.userId)));
       const stored = parseStoredAnswers(sub.answersJson);
 
       const questions =
@@ -409,6 +417,9 @@ export function registerQuizSubmissionsRoutes(router: Router): void {
         data: { score, passed, answersJson: { ...stored, grading, pendingManual } as unknown as Prisma.InputJsonValue },
       });
 
+      const courseGradeReopened =
+        score !== submission.score && (await reopenCourseGrade(quiz.courseId, submission.userId, ['SUBMITTED', 'APPROVED']));
+
       if (pendingManual.length === 0) {
         await notify({
           tenantId,
@@ -428,7 +439,14 @@ export function registerQuizSubmissionsRoutes(router: Router): void {
         resourceId: submission.id,
         ipAddress: req.ip,
         userAgent: req.headers['user-agent'],
-        diffJson: { quizId: quiz.id, previousScore: submission.score, newScore: score, passed, graded: Object.keys(grades) },
+        diffJson: {
+          quizId: quiz.id,
+          previousScore: submission.score,
+          newScore: score,
+          passed,
+          graded: Object.keys(grades),
+          courseGradeReopened,
+        },
       });
 
       return res.status(200).json({

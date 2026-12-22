@@ -15,10 +15,13 @@ import {
   QuizQuestionView,
   SEVERITY,
   buildAnswers,
+  clearDrafts,
   choicesFor,
   formatClock,
   isAnswered,
+  loadDraft,
   remainingSeconds,
+  saveDraft,
   unanswered,
 } from '@/lib/quiz';
 
@@ -33,12 +36,17 @@ interface QuizView {
   proctorCamera?: boolean;
   proctorMicrophone?: boolean;
   attemptsRemaining: number;
+  /** Learners only: an attempt is under way and can be continued. */
+  hasOpenAttempt?: boolean;
+  /** Learners only: `questions` stays empty until the attempt starts when the quiz is timed. */
+  questionCount?: number;
   course?: { code: string; title: string };
   questions: QuizQuestionView[];
 }
 interface Attempt {
   submissionId: string;
   expiresAt: string | null;
+  serverTime: string;
   resumed: boolean;
 }
 interface Result {
@@ -91,7 +99,9 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
   const valuesRef = useRef(values);
   valuesRef.current = values;
   const submittedRef = useRef(false);
-  const autoTried = useRef(false);
+  const autoTries = useRef({ count: 0, at: 0 });
+  /** Server clock minus this computer's, which may be wrong by minutes. */
+  const clockOffset = useRef(0);
   const lastEvent = useRef<Record<string, number>>({});
 
   useEffect(() => {
@@ -114,6 +124,7 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
           const r = await api.post<{ data: Result }>(`/api/v1/quizzes/${quiz.id}/submit`, {
             answers: buildAnswers(quiz.questions, valuesRef.current),
           });
+          if (attemptRef.current) clearDrafts(attemptRef.current.submissionId);
           attemptRef.current = null;
           setResult(r.data);
           if (auto) setNotice({ kind: 'auto' });
@@ -131,11 +142,13 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
   useEffect(() => {
     if (!attempt || result) return;
     const tick = () => {
-      const s = remainingSeconds(attempt.expiresAt);
+      const now = Date.now();
+      const s = remainingSeconds(attempt.expiresAt, now + clockOffset.current);
       setLeft(s);
-      // Once: if the server refuses (e.g. long past the limit) do not retry every second.
-      if (s === 0 && !autoTried.current) {
-        autoTried.current = true;
+      // The server accepts answers for 30 seconds after the limit, so a failed try is repeated within that time.
+      const tries = autoTries.current;
+      if (s === 0 && !submittedRef.current && tries.count < 5 && now - tries.at >= 5000) {
+        autoTries.current = { count: tries.count + 1, at: now };
         submit(true);
       }
     };
@@ -143,6 +156,17 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
     const t = setInterval(tick, 1000);
     return () => clearInterval(t);
   }, [attempt, result, submit]);
+
+  // Keep the answers in this browser until they are submitted, and warn before the page is left.
+  useEffect(() => {
+    if (attempt && !result) saveDraft(attempt.submissionId, values);
+  }, [attempt, result, values]);
+  useEffect(() => {
+    if (!attempt || result) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [attempt, result]);
 
   // Integrity events, only while a proctored attempt is open.
   const report = useCallback((kind: IntegrityKind) => {
@@ -200,7 +224,13 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
         throw e;
       }
       const r = await api.post<{ data: Attempt }>(`/api/v1/quizzes/${quiz.id}/start`, {});
+      clockOffset.current = new Date(r.data.serverTime).getTime() - Date.now();
+      // A timed quiz only hands out its questions once the clock runs.
+      const opened = await api.get<{ data: QuizView }>(`/api/v1/quizzes/${quiz.id}`);
+      autoTries.current = { count: 0, at: 0 };
       attemptRef.current = r.data;
+      setQuiz(opened.data);
+      setValues(loadDraft(r.data.submissionId));
       setAttempt(r.data);
     });
 
@@ -210,6 +240,7 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
     onClose();
   };
 
+  const questionCount = quiz?.questionCount ?? quiz?.questions.length ?? 0;
   const q = quiz?.questions[index];
   const missing = quiz ? unanswered(quiz.questions, values) : [];
   const set = (id: string, v: AnswerValue) => {
@@ -259,7 +290,7 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
           {quiz && !attempt && !result && (
             <div className="space-y-4">
               <ul className="text-xs text-ink space-y-1.5 list-disc pl-5">
-                <li>{t.plural('learn.quiz.questionsPass', quiz.questions.length, { percent: quiz.passingPercent })}</li>
+                <li>{t.plural('learn.quiz.questionsPass', questionCount, { percent: quiz.passingPercent })}</li>
                 <li>{quiz.timeLimitMins ? t('learn.quiz.timeLimit', { minutes: quiz.timeLimitMins }) : t('learn.quiz.noTimeLimit')}</li>
                 <li>{t.plural('learn.quiz.attempts', quiz.attemptsRemaining, { max: quiz.maxAttempts })}</li>
               </ul>
@@ -282,11 +313,11 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
                   )}
                 </div>
               )}
-              {quiz.attemptsRemaining === 0 ? (
+              {quiz.attemptsRemaining === 0 && !quiz.hasOpenAttempt ? (
                 <Banner kind="error">{t('learn.quiz.allAttemptsUsed')}</Banner>
               ) : (
-                <button className={btn} disabled={busy || quiz.questions.length === 0} onClick={start}>
-                  {busy ? t('learn.quiz.starting') : t('learn.quiz.start')}
+                <button className={btn} disabled={busy || questionCount === 0} onClick={start}>
+                  {busy ? t('learn.quiz.starting') : quiz.hasOpenAttempt ? t('learn.quiz.resume') : t('learn.quiz.start')}
                 </button>
               )}
             </div>

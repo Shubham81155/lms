@@ -3,6 +3,7 @@ import type { Prisma } from '@enterprise-lms/database';
 import { prisma } from './prisma';
 import { logAuditEvent } from './audit';
 import { notify } from './notify';
+import { reopenCourseGrade } from './course-grade';
 import { HttpError } from './http';
 import { Criterion, RubricError, scoreFromCriteria } from './rubric';
 
@@ -50,8 +51,8 @@ export function resolveGradeInput(assignment: AssignmentLike, input: GradeInput)
 
 /**
  * Stores a validated grade, tells the learner, audits it, and, if this changes a grade that was
- * already graded and the learner's course grade had been APPROVED, sends that one course grade
- * back to DRAFT so the approved figure cannot silently go stale.
+ * already graded and the learner's course grade was SUBMITTED or APPROVED, sends that one course grade
+ * back to DRAFT so the figure cannot silently go stale.
  */
 export async function commitGrade(opts: {
   req: Request;
@@ -74,14 +75,12 @@ export async function commitGrade(opts: {
     },
   });
 
-  let courseGradeReopened = false;
-  if (submission.gradedAt) {
-    const r = await prisma.courseGrade.updateMany({
-      where: { courseId: assignment.courseId, userId: submission.userId, status: 'APPROVED' },
-      data: { status: 'DRAFT', approvedById: null, approvedAt: null, submittedById: null },
-    });
-    courseGradeReopened = r.count > 0;
-  }
+  // A first grade also changes a figure that is waiting for approval.
+  const courseGradeReopened = await reopenCourseGrade(
+    assignment.courseId,
+    submission.userId,
+    submission.gradedAt ? ['SUBMITTED', 'APPROVED'] : ['SUBMITTED']
+  );
 
   await notify({
     tenantId,

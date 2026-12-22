@@ -659,7 +659,20 @@ export async function assignPlan(tenantId: string, input: { planId: string | nul
   if (existing?.razorpaySubscriptionId && (existing.status === 'ACTIVE' || existing.status === 'PAST_DUE'))
     throw new HttpError(409, 'This organisation pays through Razorpay: the subscription has to be cancelled first');
 
+  // A checkout link that was never paid stays payable at Razorpay. Close it before our record of it goes, or the
+  // customer could be charged for a subscription we no longer know.
+  const closeUnpaid = async () => {
+    if (!existing?.razorpaySubscriptionId || existing.status !== 'PENDING') return;
+    try {
+      await razorpay().cancelSubscription(existing.razorpaySubscriptionId, false);
+    } catch (err) {
+      logger.warn({ err, tenantId }, 'could not close the unpaid subscription before assigning a plan');
+      throw new HttpError(502, 'The open Razorpay checkout of this organisation could not be closed. Nothing was changed; try again');
+    }
+  };
+
   if (input.planId === null) {
+    await closeUnpaid();
     if (existing) await runWithTenant(tenantId, () => prisma.subscription.delete({ where: { tenantId } }));
     await auditBilling(
       tenantId,
@@ -685,6 +698,7 @@ export async function assignPlan(tenantId: string, input: { planId: string | nul
     cancelAtPeriodEnd: false,
     pastDueSince: null,
   };
+  await closeUnpaid();
   const reopened = await runInTenantTransaction(tenantId, async (tx) => {
     await tx.subscription.upsert({ where: { tenantId }, create: { tenantId, ...data }, update: data });
     return applyPlan(tx, tenantId, plan, seats);

@@ -1172,7 +1172,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a passkey sign-in, usernameless or for an e-mail. Public. The answer does not reveal whether the e-mail has an account. Options are built for the organisation's own address. */
+        /** Start a passkey sign-in. Public. Usernameless: the browser offers the passkeys it holds, so nothing about any account is revealed. Options are built for the organisation's own address. */
         post: operations["postAuthPasskeysLoginOptions"];
         delete?: never;
         options?: never;
@@ -1257,7 +1257,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Set a new password with a single-use reset token (also accepts an invitation). Signs out every existing session. `organization` names where to sign in, and its address. */
+        /** Set a new password with a single-use reset token (also accepts an invitation). Signs out every existing session and removes all passkeys of the account. `organization` names where to sign in, and its address. */
         post: operations["postAuthResetPassword"];
         delete?: never;
         options?: never;
@@ -10395,10 +10395,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** Format: email */
-                    email?: string;
-                };
+                "application/json": Record<string, never>;
             };
         };
         responses: {
@@ -12092,6 +12089,7 @@ export interface operations {
                 status?: "DRAFT" | "PUBLISHED" | "ARCHIVED";
                 search?: string;
                 termId?: string;
+                mine?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -12967,6 +12965,7 @@ export interface operations {
             content: {
                 "application/json": {
                     categories: {
+                        id?: string;
                         name: string;
                         weightPercent: number;
                     }[];
@@ -24826,6 +24825,8 @@ export interface operations {
                             } | null;
                             attemptsUsed: number;
                             attemptsRemaining: number;
+                            hasOpenAttempt: boolean;
+                            questionCount: number;
                             questions: {
                                 id: string;
                                 questionText: string;
@@ -25309,6 +25310,7 @@ export interface operations {
                             attemptNumber: number;
                             startedAt: string;
                             expiresAt: string | null;
+                            serverTime: string;
                             resumed: boolean;
                         };
                     };

@@ -29,7 +29,11 @@ type CourseListItem = GetResponse<'/api/v1/courses'>['data'][number] & {
  */
 export function useStaffCourses(options: { editableOnly?: boolean } = {}) {
   const { user } = useAuth();
-  const { data, isLoading, error, reload } = useApiData<{ data: CourseListItem[] }>('/api/v1/courses', { limit: 100 });
+  const { data, isLoading, error, reload } = useApiData<{ data: CourseListItem[] }>(
+    user ? '/api/v1/courses' : null,
+    user?.role === 'TENANT_ADMIN' || user?.role === 'SUPER_ADMIN' ? {} : { mine: 'true' },
+    { allPages: true }
+  );
   const editableOnly = !!options.editableOnly;
 
   const courses = useMemo<StaffCourse[]>(() => {

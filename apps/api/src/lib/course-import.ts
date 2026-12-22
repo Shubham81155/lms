@@ -64,6 +64,11 @@ export interface ImportResult {
 const clean = (s: string) => [...s].filter((c) => c === '\n' || c === '\t' || c.charCodeAt(0) >= 0x20).join('');
 const oneLine = (s: string) => clean(s).replace(/\s+/g, ' ').trim();
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+/** Drops half characters (left by cutting text to length, or written as &#xD800;): PostgreSQL refuses to store them. */
+const storable = (r: ImportResult): ImportResult =>
+  JSON.parse(JSON.stringify(r, (_key, v: unknown) => (typeof v === 'string' ? v.replace(LONE_SURROGATE, '') : v)));
+
 class Collector {
   accepted: ReportItem[] = [];
   rejected: ReportItem[] = [];
@@ -191,7 +196,7 @@ export function parseOutlineCsv(text: string): ImportResult {
   if (unknownCols.length) c.warn({ kind: 'file', item: 'Columns', reason: `Ignored: ${unknownCols.join(', ').slice(0, 150)}` });
   const plan: ImportPlan = { modules: [...modules.values()], quizzes: [] };
   if (plan.modules.length === 0) throw new HttpError(400, 'Nothing in the CSV could be imported: ' + (c.rejected[0]?.reason ?? 'no rows'));
-  return { plan, report: c.finish(plan) };
+  return storable({ plan, report: c.finish(plan) });
 }
 
 // ---------------------------------------------------------------------------
@@ -325,35 +330,102 @@ const decodeEntities = (s: string) =>
     return ENTITIES[e.toLowerCase()] ?? m;
   });
 
+const HIDDEN_TAGS = new Set(['script', 'style', 'head', 'noscript']);
+const EMBED_TAGS = new Set(['img', 'iframe', 'video', 'audio', 'object', 'embed', 'svg', 'canvas']);
+const BLOCK_TAGS = new Set('p div h1 h2 h3 h4 h5 h6 li ul ol tr table section article blockquote pre'.split(' '));
+
 /**
  * A page's readable text. Tags are dropped (the lesson viewer shows plain text, so nothing in a page can run),
  * links keep their address in brackets, block elements become line breaks. Returns what was left out.
  */
 export function htmlToText(html: string): { title: string | null; text: string; skipped: number } {
-  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
-  const bodyMatch = /<body[^>]*>([\s\S]*?)(<\/body>|$)/i.exec(html);
-  let s = bodyMatch ? bodyMatch[1] : html;
-  s = s.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|head|noscript)\b[\s\S]*?<\/\1\s*>/gi, '');
-  const skipped = (s.match(/<(img|iframe|video|audio|object|embed|svg|canvas)\b/gi) ?? []).length;
-  s = s.replace(
-    /<a\b[^>]*\bhref\s*=\s*("([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a\s*>/gi,
-    (_m, _q, d: string | undefined, sq: string | undefined, inner: string) => {
-      const href = decodeEntities((d ?? sq ?? '').trim());
-      const label = inner.replace(/<[^>]*>/g, '').trim();
-      return isHttp(href) ? (label && label !== href ? `${label} (${href})` : href) : label;
+  const title = elementContent(html, 'title');
+  const { text, skipped } = scanHtml(elementContent(html, 'body') ?? html);
+  return { title: title === null ? null : oneLine(scanHtml(title).text) || null, text, skipped };
+}
+
+/** What is between the first <name ...> and its closing tag (or the end); null when there is no such element. */
+function elementContent(html: string, name: 'title' | 'body'): string | null {
+  const open = new RegExp(`<${name}\\b`, 'i').exec(html);
+  const start = open ? html.indexOf('>', open.index) + 1 : 0;
+  if (start === 0) return null;
+  const close = new RegExp(`</${name}\\s*>`, 'gi');
+  close.lastIndex = start;
+  const end = close.exec(html)?.index;
+  // An unclosed <title> would swallow the page.
+  if (end === undefined && name === 'title') return null;
+  return html.slice(start, end);
+}
+
+/**
+ * One pass over the markup. Uploaded pages can be 2 MB of anything, so this must stay linear: patterns such as
+ * /<[^>]*>/g rescan to the end for every unclosed "<" and would block the server for hours.
+ */
+function scanHtml(s: string): { text: string; skipped: number } {
+  const out: string[] = [];
+  const unclosed = new Set<string>();
+  let skipped = 0;
+  let link: { href: string; from: number } | null = null;
+  const endLink = () => {
+    if (!link) return;
+    const label = out.splice(link.from).join('').trim();
+    out.push(
+      /^https?:/i.test(link.href) && isHttp(link.href) ? (label && label !== link.href ? `${label} (${link.href})` : link.href) : label
+    );
+    link = null;
+  };
+  let i = 0;
+  while (i < s.length) {
+    const lt = s.indexOf('<', i);
+    if (lt < 0) {
+      out.push(decodeEntities(s.slice(i)));
+      break;
     }
-  );
-  s = s
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<li\b[^>]*>/gi, '\n- ')
-    .replace(/<\/(p|div|h[1-6]|li|ul|ol|tr|table|section|article|blockquote|pre)\s*>/gi, '\n\n')
-    .replace(/<[^>]*>/g, '');
-  const text = clean(decodeEntities(s))
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
+    if (lt > i) out.push(decodeEntities(s.slice(i, lt)));
+    if (s.startsWith('<!--', lt)) {
+      const end = s.indexOf('-->', lt + 4);
+      if (end < 0) break;
+      i = end + 3;
+      continue;
+    }
+    // "a < b" is text, not a tag.
+    if (!/[a-z/!?]/i.test(s[lt + 1] ?? '')) {
+      out.push('<');
+      i = lt + 1;
+      continue;
+    }
+    const gt = s.indexOf('>', lt);
+    if (gt < 0) {
+      out.push(decodeEntities(s.slice(lt)));
+      break;
+    }
+    i = gt + 1;
+    const [, slash, rawName] = /^<(\/?)([a-z][a-z0-9]*)?/i.exec(s.slice(lt, Math.min(gt, lt + 40)))!;
+    const name = (rawName ?? '').toLowerCase();
+    if (slash) {
+      if (name === 'a') endLink();
+      else if (BLOCK_TAGS.has(name)) out.push('\n\n');
+    } else if (HIDDEN_TAGS.has(name) && !unclosed.has(name)) {
+      const close = new RegExp(`</${name}\\s*>`, 'gi');
+      close.lastIndex = i;
+      if (close.exec(s)) i = close.lastIndex;
+      else unclosed.add(name);
+    } else if (name === 'br') out.push('\n');
+    else if (name === 'li') out.push('\n- ');
+    else if (EMBED_TAGS.has(name)) skipped++;
+    else if (name === 'a') {
+      endLink();
+      const href = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(s.slice(lt, gt));
+      if (href) link = { href: decodeEntities((href[1] ?? href[2]).trim()), from: out.length };
+    }
+  }
+  endLink();
+  const text = clean(out.join(''))
     .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
-  return { title: title ? oneLine(decodeEntities(title.replace(/<[^>]*>/g, ''))) || null : null, text, skipped };
+  return { text, skipped };
 }
 
 interface Resource {
@@ -509,6 +581,16 @@ export function parseCartridge(files: CartridgeFiles): ImportResult {
   const quizzes: PlanQuiz[] = [];
   const used = new Set<string>();
   let lessonCount = 0;
+  // Each file is read once, so a small manifest that lists a large page thousands of times costs no more than the page.
+  const taken = new Set<string>();
+  const readBefore = (file: string, kind: 'lesson' | 'quiz', item: string) => {
+    if (taken.has(file)) {
+      c.reject({ kind, item, reason: `${lastSegment(file)} is used more than once in the package; it was read only the first time` });
+      return true;
+    }
+    taken.add(file);
+    return false;
+  };
 
   const readResource = (res: Resource, title: string): { lesson?: PlanLesson; quiz?: PlanQuiz } | null => {
     const label = title || res.id;
@@ -540,6 +622,7 @@ export function parseCartridge(files: CartridgeFiles): ImportResult {
         c.reject({ kind: 'lesson', item: label, reason: `${lastSegment(file)} is listed but missing from the package` });
         return null;
       }
+      if (readBefore(file, 'lesson', label)) return null;
       const page = htmlToText(html);
       if (page.skipped)
         c.warn({
@@ -565,10 +648,11 @@ export function parseCartridge(files: CartridgeFiles): ImportResult {
     if (/^imswl_xmlv1p\d$/.test(type)) {
       const file = resolve(res, res.href);
       const xml = file ? files.texts.get(file) : undefined;
-      if (xml === undefined) {
+      if (!file || xml === undefined) {
         c.reject({ kind: 'lesson', item: label, reason: 'The web link file is missing from the package' });
         return null;
       }
+      if (readBefore(file, 'lesson', label)) return null;
       try {
         const link = parseXml(xml);
         const url = descendants(link, 'url')[0]?.getAttribute('href') ?? '';
@@ -594,10 +678,11 @@ export function parseCartridge(files: CartridgeFiles): ImportResult {
     if (QTI_ASSESSMENT.test(type)) {
       const file = resolve(res, res.href);
       const xml = file ? files.texts.get(file) : undefined;
-      if (xml === undefined) {
+      if (!file || xml === undefined) {
         c.reject({ kind: 'quiz', item: label, reason: 'The quiz file is missing from the package (or larger than 2 MB)' });
         return null;
       }
+      if (readBefore(file, 'quiz', label)) return null;
       const quiz = parseQti(xml, c, label);
       return quiz ? { quiz } : null;
     }
@@ -702,7 +787,7 @@ export function parseCartridge(files: CartridgeFiles): ImportResult {
       400,
       'Nothing in this cartridge could be imported' + (c.rejected[0] ? `: ${c.rejected[0].item}: ${c.rejected[0].reason}` : '')
     );
-  return { plan, report: c.finish(plan) };
+  return storable({ plan, report: c.finish(plan) });
 }
 
 // ---------------------------------------------------------------------------

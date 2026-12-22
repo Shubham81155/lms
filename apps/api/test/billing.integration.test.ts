@@ -579,6 +579,26 @@ describe('review fixes: GST rate, concurrency, pending state', () => {
     expect(typeof view.pendingSince).toBe('string');
   });
 
+  it('assigning a plan by hand first closes a checkout that was never paid, and changes nothing if that fails', async () => {
+    const op = await as('operator', 'ops');
+    const assign = () => op.post('/api/v1/operator/organizations/t-d/plan').send({ planId: 'plan-growth' });
+    const row = () => admin.subscription.findUniqueOrThrow({ where: { tenantId: 't-d' } });
+    const client = rzp.razorpay();
+    const original = client.cancelSubscription;
+    client.cancelSubscription = async () => {
+      throw new Error('razorpay down');
+    };
+    try {
+      expect((await assign()).status).toBe(502);
+    } finally {
+      client.cancelSubscription = original;
+    }
+    expect(await row()).toMatchObject({ status: 'PENDING', razorpaySubscriptionId: 'sub_t-d' });
+    expect((await assign()).status).toBeLessThan(300);
+    expect(calls).toContain('cancel:sub_t-d:false');
+    expect(await row()).toMatchObject({ status: 'ACTIVE', razorpaySubscriptionId: null });
+  });
+
   it('a failed Razorpay call releases the claim so the customer can retry', async () => {
     await admin.subscription.deleteMany({ where: { tenantId: 't-d' } });
     const d = await login('t-d', 'delta');

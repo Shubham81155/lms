@@ -116,6 +116,7 @@ export const learnHi: Record<keyof typeof learnEn, string> = {
   'learn.quiz.allAttemptsUsed': 'आप अपने सभी प्रयास इस्तेमाल कर चुके हैं।',
   'learn.quiz.starting': 'शुरू हो रहा है…',
   'learn.quiz.start': 'शुरू करें',
+  'learn.quiz.resume': 'अपना प्रयास जारी रखें',
   'learn.quiz.returnFullscreen': 'फ़ुल स्क्रीन पर लौटें',
   'learn.quiz.yourCamera': 'आपका कैमरा',
   'learn.quiz.cameraOn': 'कैमरा चालू',

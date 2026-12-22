@@ -100,7 +100,7 @@ const CourseRef = z.object({ id: z.string(), title: z.string(), code: z.string()
 /** Staff, administrators and auditors: the whole quiz with answer keys. */
 const QuizStaffView = QuizRecord.extend({ questions: z.array(QuizQuestionRecord), course: CourseRef });
 
-/** Learners: no isCorrect, correctAnswer or explanation; options carry only id and text. Order is shuffled when the quiz randomizes. */
+/** Learners: no isCorrect, correctAnswer or explanation; options carry only id and text. Order is shuffled per attempt when the quiz randomizes. */
 const QuizLearnerView = z.object({
   id: z.string(),
   courseId: z.string(),
@@ -116,6 +116,10 @@ const QuizLearnerView = z.object({
   course: CourseRef,
   attemptsUsed: z.number(),
   attemptsRemaining: z.number(),
+  /** An attempt is under way and can be continued, even when attemptsRemaining is 0. */
+  hasOpenAttempt: z.boolean(),
+  questionCount: z.number(),
+  /** Empty before the quiz opens and, for a timed quiz, until an attempt is started. */
   questions: z.array(
     z.object({
       id: z.string(),

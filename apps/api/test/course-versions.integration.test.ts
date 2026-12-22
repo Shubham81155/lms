@@ -316,6 +316,10 @@ describe('CSV import', () => {
     const id = (await t.post('/api/v1/courses/c1/imports').send({ format: 'CSV', csv })).body.data.id;
     await admin.courseImport.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     expect((await t.post(`/api/v1/courses/c1/imports/${id}/confirm`)).status).toBe(409);
+    // A day later the next preview removes it.
+    await admin.courseImport.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 25 * 3_600_000) } });
+    await t.post('/api/v1/courses/c1/imports').send({ format: 'CSV', csv });
+    expect(await admin.courseImport.count({ where: { id } })).toBe(0);
     expect((await t.post('/api/v1/courses/c1/imports').send({ format: 'CSV', csv: 'Lesson\nx' })).status).toBe(400);
     expect((await t.post('/api/v1/courses/c1/imports').send({ format: 'IMSCC' })).status).toBe(400);
     // The course is a draft by now, so a learner is told it does not exist.

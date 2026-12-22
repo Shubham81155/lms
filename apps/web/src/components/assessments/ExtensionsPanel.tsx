@@ -32,7 +32,7 @@ export const ExtensionsPanel: React.FC<{ courseId: string; itemType: 'ASSIGNMENT
 }) => {
   const t = useT();
   const list = useApiData<{ data: Extension[] }>('/api/v1/extensions', { itemType, itemId });
-  const roster = useApiData<{ data: RosterRow[] }>('/api/v1/enrollments', { courseId, limit: 100 });
+  const roster = useApiData<{ data: RosterRow[] }>('/api/v1/enrollments', { courseId }, { allPages: true });
   const { busy, error, run } = useAction();
   const [userId, setUserId] = useState('');
   const [dueAt, setDueAt] = useState('');

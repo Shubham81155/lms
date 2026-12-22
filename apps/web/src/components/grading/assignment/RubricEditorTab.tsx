@@ -15,7 +15,7 @@ export const RubricEditorTab: React.FC<{ assignment: Assignment; canEdit: boolea
   onSaved,
 }) => {
   const t = useT();
-  const graded = useApiData<{ data: Submission[] }>(`/api/v1/assignments/${assignment.id}/submissions`, { limit: 100 });
+  const graded = useApiData<{ data: Submission[] }>(`/api/v1/assignments/${assignment.id}/submissions`, {}, { allPages: true });
   const { busy, error, run, clearError } = useAction();
   const [rows, setRows] = useState<{ name: string; description: string; maxPoints: string }[]>([]);
   const [saved, setSaved] = useState(false);

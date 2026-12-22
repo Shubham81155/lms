@@ -1,7 +1,7 @@
 import { Router, Request } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@enterprise-lms/database';
-import { prisma } from '../lib/prisma';
+import { prisma, runInTenantTransaction } from '../lib/prisma';
 import { logAuditEvent } from '../lib/audit';
 import { authenticateJWT, tenantIdOf } from '../middleware/auth';
 import { HttpError, route } from '../lib/http';
@@ -23,7 +23,14 @@ const ACTIVE = ['ENROLLED', 'IN_PROGRESS', 'COMPLETED'] as const;
 
 export const categoriesSchema = z.object({
   categories: z
-    .array(z.object({ name: z.string().trim().min(1).max(80), weightPercent: z.number().min(0.01).max(100) }))
+    .array(
+      z.object({
+        /** The category being changed; without it one with the same name is updated, or a new one is made. */
+        id: idSchema.optional(),
+        name: z.string().trim().min(1).max(80),
+        weightPercent: z.number().min(0.01).max(100),
+      })
+    )
     .min(1)
     .max(20),
 });
@@ -83,25 +90,27 @@ router.put(
     if (new Set(names).size !== names.length) throw new HttpError(400, 'Category names must be unique');
 
     const tenantId = tenantIdOf(req);
-    const existing = await prisma.gradeCategory.findMany({ where: { courseId: access.course.id } });
-    const keep = new Set<string>();
-    // Matching by name keeps the quizzes and assignments already assigned to a category.
-    for (const [i, c] of categories.entries()) {
-      const match = existing.find((e) => e.name.toLowerCase() === c.name.toLowerCase());
-      if (match) {
-        keep.add(match.id);
-        await prisma.gradeCategory.update({
-          where: { id: match.id },
-          data: { name: c.name, weightPercent: c.weightPercent, orderIndex: i },
-        });
-      } else {
-        await prisma.gradeCategory.create({
-          data: { tenantId, courseId: access.course.id, name: c.name, weightPercent: c.weightPercent, orderIndex: i },
-        });
+    const courseId = access.course.id;
+    await runInTenantTransaction(tenantId, async (tx) => {
+      const existing = await tx.gradeCategory.findMany({ where: { courseId } });
+      // Matching by id, else by name, keeps the quizzes and assignments already assigned to a category.
+      const byId = new Set(categories.map((c) => c.id).filter((id) => existing.some((e) => e.id === id)));
+      if (byId.size !== categories.filter((c) => c.id && byId.has(c.id)).length) throw new HttpError(400, 'A category is listed twice');
+      const matches = categories.map(
+        (c) => existing.find((e) => e.id === c.id) ?? existing.find((e) => !byId.has(e.id) && e.name.toLowerCase() === c.name.toLowerCase())
+      );
+      const keep = new Set(matches.flatMap((m) => (m ? [m.id] : [])));
+      await tx.gradeCategory.deleteMany({ where: { courseId, id: { notIn: [...keep] } } }); // items fall back to uncategorised
+      // Names are unique per course: move renamed ones aside first, so two categories can swap names.
+      for (const [i, m] of matches.entries())
+        if (m && m.name !== categories[i].name) await tx.gradeCategory.update({ where: { id: m.id }, data: { name: `~${m.id}` } });
+      for (const [i, c] of categories.entries()) {
+        const data = { name: c.name, weightPercent: c.weightPercent, orderIndex: i };
+        const match = matches[i];
+        if (match) await tx.gradeCategory.update({ where: { id: match.id }, data });
+        else await tx.gradeCategory.create({ data: { tenantId, courseId, ...data } });
       }
-    }
-    const drop = existing.filter((e) => !keep.has(e.id)).map((e) => e.id);
-    if (drop.length) await prisma.gradeCategory.deleteMany({ where: { id: { in: drop } } }); // items fall back to uncategorised
+    });
     await audit(req, 'GRADEBOOK_CATEGORIES_UPDATED', access.course.id, { categories });
     return res.json({
       data: await prisma.gradeCategory.findMany({ where: { courseId: access.course.id }, orderBy: { orderIndex: 'asc' } }),

@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { Request } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
@@ -8,6 +9,22 @@ import { CourseAccess, canSeeAllCourses } from '../../lib/access';
 
 /** Extra seconds allowed beyond a quiz's time limit, to absorb network latency. */
 export const TIME_LIMIT_GRACE_SECONDS = 30;
+
+/** When the time a learner is given runs out. This is what they are shown; submits are accepted a little longer. */
+export const attemptDeadline = (startedAt: Date, timeLimitMins: number | null) =>
+  timeLimitMins ? new Date(startedAt.getTime() + timeLimitMins * 60_000) : null;
+
+/** Whether an attempt is past its time limit and the grace period, so it can no longer be submitted. */
+export function attemptExpired(startedAt: Date, timeLimitMins: number | null, now = new Date()): boolean {
+  const deadline = attemptDeadline(startedAt, timeLimitMins);
+  return !!deadline && deadline.getTime() + TIME_LIMIT_GRACE_SECONDS * 1000 < now.getTime();
+}
+
+/** The learner's attempt that is still under way, if any. */
+export async function openAttempt(quiz: { id: string; timeLimitMins: number | null }, userId: string) {
+  const open = await prisma.quizSubmission.findFirst({ where: { quizId: quiz.id, userId, submittedAt: null } });
+  return open && !attemptExpired(open.startedAt, quiz.timeLimitMins) ? open : null;
+}
 
 export const submissionListQuery = z.object({ ...paginationShape, userId: idSchema.optional() });
 
@@ -66,11 +83,11 @@ export function assertCanTake(access: CourseAccess) {
   }
 }
 
-export const shuffled = <T>(items: T[]): T[] => {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
+/**
+ * A random-looking order that is always the same for one seed, so a learner who continues an attempt finds every
+ * question where it was. A question added or removed meanwhile does not move the others.
+ */
+export const shuffledFor = <T extends { id: string }>(seed: string, items: T[]): T[] => {
+  const rank = new Map(items.map((i) => [i.id, createHash('sha256').update(`${seed}:${i.id}`).digest('hex')]));
+  return [...items].sort((a, b) => (rank.get(a.id)! < rank.get(b.id)! ? -1 : 1));
 };

@@ -4,6 +4,8 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { useRouter, usePathname } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { api, ApiError } from '@/lib/api';
+import { invalidateApiCache } from '@/hooks/useApiData';
+import { clearDrafts } from '@/lib/quiz';
 import { PUBLIC_PATHS, canView, homeFor, type Role } from '@/lib/roles';
 
 export interface UserSession {
@@ -47,11 +49,8 @@ interface AuthContextType {
     mfaCode?: string,
     rememberMe?: boolean
   ) => Promise<{ success: boolean; targetRoute?: string; error?: string; mfaRequired?: boolean }>;
-  /** Signs in with a passkey (usernameless, or for the e-mail when given). */
-  loginWithPasskey: (
-    email?: string,
-    rememberMe?: boolean
-  ) => Promise<{ success: boolean; targetRoute?: string; error?: string; cancelled?: boolean }>;
+  /** Signs in with a passkey; the browser offers those it holds for this address. */
+  loginWithPasskey: (rememberMe?: boolean) => Promise<{ success: boolean; targetRoute?: string; error?: string; cancelled?: boolean }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   updateUserSession: (patch: Partial<UserSession>) => void;
@@ -143,6 +142,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...(rememberMe === false ? { rememberMe: false } : {}),
       });
       const session = toSession(data.user);
+      invalidateApiCache(); // nothing the previous person loaded may show
       setUser(session);
       return { success: true, targetRoute: session.targetRoute };
     } catch (err) {
@@ -153,11 +153,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  const loginWithPasskey = useCallback(async (email?: string, rememberMe?: boolean) => {
+  const loginWithPasskey = useCallback(async (rememberMe?: boolean) => {
     try {
       const start = await api.post<{ data: { challengeId: string; options: Parameters<typeof startAuthentication>[0]['optionsJSON'] } }>(
         '/api/v1/auth/passkeys/login/options',
-        email ? { email } : {}
+        {}
       );
       const response = await startAuthentication({ optionsJSON: start.data.options });
       const data = await api.post<{ user: ApiUser }>('/api/v1/auth/passkeys/login/verify', {
@@ -166,6 +166,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...(rememberMe === false ? { rememberMe: false } : {}),
       });
       const session = toSession(data.user);
+      invalidateApiCache(); // nothing the previous person loaded may show
       setUser(session);
       return { success: true, targetRoute: session.targetRoute };
     } catch (err) {
@@ -179,6 +180,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await api.post('/api/v1/auth/logout');
     } finally {
+      invalidateApiCache();
+      clearDrafts();
       setUser(null);
       router.push('/login');
     }

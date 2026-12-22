@@ -9,7 +9,7 @@ import { idSchema, parseBody } from '../../lib/validate';
 import { requireContentAccess, requireCourseEditor } from '../../lib/access';
 import { QuestionInput, validateQuestion, withOptionIds } from '../../lib/questions';
 import { REVIEW_POLICIES } from '../../lib/deadlines';
-import { loadQuiz, parseQuestionOptions, seesAnswerKeys, shuffled } from './shared';
+import { loadQuiz, openAttempt, parseQuestionOptions, seesAnswerKeys, shuffledFor } from './shared';
 
 const quizFields = {
   title: z.string().trim().min(1).max(255),
@@ -120,7 +120,7 @@ export function registerQuizzesRoutes(router: Router): void {
     })
   );
 
-  /** GET /api/v1/quizzes/:id - answer keys are only included for staff and auditors */
+  /** GET /api/v1/quizzes/:id - answer keys are only included for staff and auditors; learners get the questions once they may answer them */
   router.get(
     '/quizzes/:id',
     authenticateJWT,
@@ -137,7 +137,13 @@ export function registerQuizzesRoutes(router: Router): void {
       }
 
       const attemptsUsed = await prisma.quizSubmission.count({ where: { quizId: quiz.id, userId: req.user!.id } });
-      const ordered = quiz.randomizeQuestions ? shuffled(quiz.questions) : quiz.questions;
+      const attempt = await openAttempt(quiz, req.user!.id);
+      // The paper stays closed until the quiz opens and, when timed, until the clock runs (POST .../start).
+      const notOpenYet = !!quiz.availableFrom && new Date() < quiz.availableFrom;
+      const visible = attempt || (!notOpenYet && !quiz.timeLimitMins) ? quiz.questions : [];
+      // Each attempt has its own order, which stays the same when the attempt is continued.
+      const seed = attempt?.id ?? `${quiz.id}:${req.user!.id}:${attemptsUsed}`;
+      const ordered = quiz.randomizeQuestions ? shuffledFor(seed, visible) : visible;
       const questions = ordered.map((q) => ({
         id: q.id,
         questionText: q.questionText,
@@ -164,6 +170,8 @@ export function registerQuizzesRoutes(router: Router): void {
           course,
           attemptsUsed,
           attemptsRemaining: Math.max(0, quiz.maxAttempts - attemptsUsed),
+          hasOpenAttempt: !!attempt,
+          questionCount: quiz.questions.length,
           questions,
         },
       });

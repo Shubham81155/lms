@@ -66,6 +66,8 @@ export const listQuery = z.object({
   status: z.nativeEnum(CourseStatus).optional(),
   search: z.string().trim().max(100).optional(),
   termId: idSchema.optional(),
+  /** Only courses the caller teaches or assists in. */
+  mine: z.enum(['true', 'false']).optional(),
 });
 
 /** POST /courses/:id/copy */
@@ -122,12 +124,13 @@ router.get(
   authenticateJWT,
   route('Failed to retrieve courses', async (req, res) => {
     const tenantId = tenantIdOf(req);
-    const { page, limit, status, search, termId } = parseQuery(req, listQuery);
+    const { page, limit, status, search, termId, mine } = parseQuery(req, listQuery);
     const user = req.user!;
 
     const and: Prisma.CourseWhereInput[] = [];
     if (status) and.push({ status });
     if (termId) and.push({ termId });
+    if (mine === 'true') and.push({ instructors: { some: { userId: user.id } } });
     if (search) {
       and.push({
         OR: [

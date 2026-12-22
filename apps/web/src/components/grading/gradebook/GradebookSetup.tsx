@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { typedPut } from '@/lib/typed-api';
 import { useAction, useApiData } from '@/hooks/useApiData';
@@ -12,19 +12,37 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
   const t = useT();
   const { data, isLoading, error, reload } = useApiData<{ data: Config }>(`/api/v1/courses/${courseId}/gradebook/config`);
   const { busy, error: actionError, run, clearError } = useAction();
-  const [cats, setCats] = useState<{ name: string; weight: string }[]>([]);
+  const [cats, setCats] = useState<{ id?: string; name: string; weight: string }[]>([]);
   const [assign, setAssign] = useState<Record<string, string>>({});
   const [method, setMethod] = useState<CurveMethod>('NONE');
   const [curveValue, setCurveValue] = useState('0');
   const [saved, setSaved] = useState<'categories' | 'items' | 'curve' | null>(null);
 
   const cfg = data?.data;
+  const loaded = useRef<Config | null>(null);
+  const savedCats = useRef(false);
   useEffect(() => {
     if (!cfg) return;
-    setCats(cfg.categories.map((c) => ({ name: c.name, weight: String(c.weightPercent) })));
-    setAssign(Object.fromEntries(cfg.items.map((i) => [`${i.type}:${i.id}`, i.gradeCategoryId ?? ''])));
-    setMethod(cfg.curve.method);
-    setCurveValue(String(cfg.curve.value ?? 0));
+    // Saving one section reloads all three: keep what was edited but not saved in the others.
+    const was = loaded.current;
+    loaded.current = cfg;
+    const rows = (c: Config) => c.categories.map((x) => ({ id: x.id, name: x.name, weight: String(x.weightPercent) }));
+    const keepCats = !savedCats.current;
+    savedCats.current = false;
+    setCats((cur) => (was && keepCats && JSON.stringify(cur) !== JSON.stringify(rows(was)) ? cur : rows(cfg)));
+    const before = new Map(was?.items.map((i) => [`${i.type}:${i.id}`, i.gradeCategoryId ?? '']));
+    const valid = new Set(['', ...cfg.categories.map((c) => c.id)]);
+    setAssign((cur) =>
+      Object.fromEntries(
+        cfg.items.map((i) => {
+          const key = `${i.type}:${i.id}`;
+          const edited = before.has(key) && cur[key] !== undefined && cur[key] !== before.get(key) && valid.has(cur[key]);
+          return [key, edited ? cur[key] : (i.gradeCategoryId ?? '')];
+        })
+      )
+    );
+    setMethod((cur) => (was && cur !== was.curve.method ? cur : cfg.curve.method));
+    setCurveValue((cur) => (was && cur !== String(was.curve.value ?? 0) ? cur : String(cfg.curve.value ?? 0)));
   }, [cfg]);
 
   const total = round2(cats.reduce((s, c) => s + (Number(c.weight) || 0), 0));
@@ -36,10 +54,11 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
       await typedPut(
         '/api/v1/courses/{courseId}/gradebook/categories',
         {
-          categories: cats.map((c) => ({ name: c.name.trim(), weightPercent: Number(c.weight) })),
+          categories: cats.map((c) => ({ ...(c.id ? { id: c.id } : {}), name: c.name.trim(), weightPercent: Number(c.weight) })),
         },
         { courseId }
       );
+      savedCats.current = true;
       await reload();
       done('categories');
     });
@@ -101,7 +120,7 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
         {cats.map((c, i) => (
           <div key={i} className="flex items-center gap-2">
             <input
-              className={`${inputClass} flex-1`}
+              className={`${inputClass} min-w-0 flex-1`}
               aria-label={t('grading.gb.catName', { n: i + 1 })}
               value={c.name}
               disabled={!canEdit}
@@ -109,7 +128,7 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
               onChange={(e) => setCats((p) => p.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
             />
             <input
-              className={`${inputClass} w-24`}
+              className={`${inputClass} w-20 shrink-0 sm:w-24`}
               aria-label={t('grading.gb.catWeight', { n: i + 1 })}
               type="number"
               min={0.01}
@@ -121,7 +140,7 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
             />
             <span className="text-xs text-ink-subtle">%</span>
             <button
-              className={ghostBtnClass}
+              className={`${ghostBtnClass} shrink-0`}
               disabled={!canEdit}
               aria-label={t('grading.gb.catRemove', { n: i + 1 })}
               onClick={() => setCats((p) => p.filter((_, j) => j !== i))}
@@ -155,12 +174,12 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
             key={`${i.type}:${i.id}`}
             className="flex items-center justify-between gap-3 bg-canvas border border-line rounded-xl px-3 py-2"
           >
-            <div className="text-xs text-ink">
+            <div className="min-w-0 break-words text-xs text-ink">
               <span className="text-[10px] font-bold text-ink-subtle mr-2">{t.dyn(`grading.type.${i.type}`, i.type)}</span>
               {i.title}
             </div>
             <select
-              className={inputClass}
+              className={`${inputClass} max-w-[50%] shrink-0`}
               aria-label={t('grading.gb.categoryFor', { title: i.title })}
               disabled={!canEdit}
               value={assign[`${i.type}:${i.id}`] ?? ''}
@@ -189,9 +208,9 @@ export const GradebookSetup: React.FC<{ courseId: string; canEdit: boolean }> = 
         <h4 id="curve-h" className="text-xs font-bold uppercase tracking-wider text-ink">
           {t('grading.gb.curve')}
         </h4>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
-            className={inputClass}
+            className={`${inputClass} max-w-full`}
             aria-label={t('grading.gb.curveMethod')}
             disabled={!canEdit}
             value={method}
