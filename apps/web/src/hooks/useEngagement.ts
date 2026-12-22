@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { api } from '@/lib/api';
 import { typedGet, typedPatch, typedPost, type GetResponse, type PostBody } from '@/lib/typed-api';
-import { errorMessage } from '@/hooks/useApiData';
+import { errorMessage, fetchAllPages } from '@/hooks/useApiData';
 import { timeAgo } from '@/hooks/useNotifications';
 
 // ---------------------------------------------------------------------------
@@ -31,11 +31,17 @@ export function useCourseByCode(code?: string, viewer?: { id: string; role: stri
   const [selectedId, setSelectedId] = useState<string | null>(preferredId ?? null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const role = user?.role;
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const res = await typedGet('/api/v1/courses', { limit: 100 });
+        const admin = role === 'TENANT_ADMIN' || role === 'SUPER_ADMIN';
+        const teaches = role === 'INSTRUCTOR' || role === 'TEACHING_ASSISTANT';
+        const res =
+          admin || teaches
+            ? await fetchAllPages<CourseRef>('/api/v1/courses', teaches ? { mine: 'true' } : {})
+            : await typedGet('/api/v1/courses', { limit: 100 });
         if (alive) setAllCourses(res.data ?? []);
       } catch {
         if (alive) setAllCourses([]);
@@ -46,7 +52,7 @@ export function useCourseByCode(code?: string, viewer?: { id: string; role: stri
     return () => {
       alive = false;
     };
-  }, []);
+  }, [role]);
 
   // The list covers the whole organisation. Offer only courses the person can use: administrators
   // get all of them, instructors and assistants the ones they teach. Learners keep the single

@@ -12229,7 +12229,7 @@
     "/api/v1/auth/passkeys/login/options": {
       "post": {
         "operationId": "postAuthPasskeysLoginOptions",
-        "summary": "Start a passkey sign-in, usernameless or for an e-mail. Public. The answer does not reveal whether the e-mail has an account. Options are built for the organisation's own address.",
+        "summary": "Start a passkey sign-in. Public. Usernameless: the browser offers the passkeys it holds, so nothing about any account is revealed. Options are built for the organisation's own address.",
         "tags": [
           "auth"
         ],
@@ -12240,13 +12240,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {
-                  "email": {
-                    "type": "string",
-                    "maxLength": 254,
-                    "format": "email"
-                  }
-                }
+                "properties": {}
               }
             }
           }
@@ -15615,6 +15609,18 @@
             "required": false,
             "name": "termId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "mine",
+            "in": "query"
           }
         ],
         "responses": {
@@ -17592,6 +17598,11 @@
                     "items": {
                       "type": "object",
                       "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
                         "name": {
                           "type": "string",
                           "minLength": 1,
@@ -43679,6 +43690,12 @@
                             "attemptsRemaining": {
                               "type": "number"
                             },
+                            "hasOpenAttempt": {
+                              "type": "boolean"
+                            },
+                            "questionCount": {
+                              "type": "number"
+                            },
                             "questions": {
                               "type": "array",
                               "items": {
@@ -43749,6 +43766,8 @@
                             "course",
                             "attemptsUsed",
                             "attemptsRemaining",
+                            "hasOpenAttempt",
+                            "questionCount",
                             "questions"
                           ]
                         }
@@ -44721,6 +44740,9 @@
                           "type": "string",
                           "nullable": true
                         },
+                        "serverTime": {
+                          "type": "string"
+                        },
                         "resumed": {
                           "type": "boolean"
                         }
@@ -44730,6 +44752,7 @@
                         "attemptNumber",
                         "startedAt",
                         "expiresAt",
+                        "serverTime",
                         "resumed"
                       ]
                     }

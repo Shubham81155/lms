@@ -67,6 +67,10 @@ export function registerAssignmentSubmissionsRoutes(router: Router): void {
       plagiarismScanId: null,
     };
     const { submission, version } = await runInTenantTransaction(tenantId, async (tx) => {
+      // Checked again with the row locked: a grade saved since the check above must not end up on other work.
+      const [row] = await tx.$queryRaw<{ gradedAt: Date | null }[]>`
+        SELECT "gradedAt" FROM "AssignmentSubmission" WHERE "assignmentId" = ${assignment.id} AND "userId" = ${userId} FOR UPDATE`;
+      if (row?.gradedAt) throw new HttpError(409, 'This submission has already been graded and can no longer be changed');
       const submission = await tx.assignmentSubmission.upsert({
         where: { assignmentId_userId: { assignmentId: assignment.id, userId } },
         create: { assignmentId: assignment.id, userId, ...data },

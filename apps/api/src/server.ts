@@ -3,7 +3,8 @@ import express, { Request, Response, NextFunction } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { extractToken, verifyToken } from './middleware/auth';
 import { config } from './config';
 import { AuditSanitizer } from '@enterprise-lms/security';
 import { logger } from './lib/logger';
@@ -156,7 +157,17 @@ if (config.SCORM_CONTENT_ORIGIN) {
 
 // Baseline abuse protection for every API call; login and token flows have stricter limits of their
 // own (auth.routes.ts). Signed provider callbacks are mounted above and are not limited here.
-const apiLimiterOptions = { windowMs: 60_000, standardHeaders: 'draft-7', legacyHeaders: false } as const;
+// Counted per signed-in person, else per address: a classroom behind one address must not share one allowance in an exam.
+const apiLimiterOptions = {
+  windowMs: 60_000,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => {
+    const token = extractToken(req);
+    const session = token ? verifyToken(token) : null;
+    return session ? `user:${session.id}` : ipKeyGenerator(req.ip ?? '');
+  },
+} as const;
 app.use(
   '/api/v1',
   rateLimit({

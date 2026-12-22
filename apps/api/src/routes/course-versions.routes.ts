@@ -269,6 +269,10 @@ router.post(
       }
     }
 
+    // Previews nobody confirmed can hold megabytes of text; those a day past their hour go when a new one is made.
+    await prisma.courseImport.deleteMany({
+      where: { tenantId, status: 'PREVIEW', expiresAt: { lt: new Date(Date.now() - 24 * 60 * 60_000) } },
+    });
     const row = await prisma.courseImport.create({
       data: {
         tenantId,

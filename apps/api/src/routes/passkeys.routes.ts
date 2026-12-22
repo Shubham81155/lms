@@ -61,7 +61,7 @@ export const registerVerifySchema = z.object({
   response: credentialSchema,
 });
 export const renameSchema = z.object({ name: nameSchema });
-export const loginOptionsSchema = z.object({ email: z.string().email().max(254).optional() });
+export const loginOptionsSchema = z.object({});
 export const loginVerifySchema = z.object({
   challengeId: z.string().min(1).max(64),
   response: credentialSchema,
@@ -241,37 +241,19 @@ async function signInTenant(req: Request, res: Response) {
 }
 
 /**
- * POST /api/v1/auth/passkeys/login/options {email?}: starts a passkey sign-in. Without an e-mail the browser offers
- * any passkey it holds for this address (usernameless); with one, only that account's. The answer never reveals
- * whether the e-mail has an account: an unknown one gets the usernameless options.
+ * POST /api/v1/auth/passkeys/login/options: starts a passkey sign-in. The browser offers any passkey it holds for
+ * this address (every passkey is registered as discoverable). No e-mail is taken: answering with an account's
+ * credential ids would tell anyone which addresses have an account here.
  */
 router.post(
   '/login/options',
   loginLimiter,
   route('Failed to start passkey sign-in', async (req, res) => {
-    const { email } = parseBody(req, loginOptionsSchema);
     const tenant = await signInTenant(req, res);
     if (!tenant) return;
     return runWithTenant(tenant.id, async () => {
-      const user = email
-        ? await prisma.user.findFirst({
-            where: { tenantId: tenant.id, email: email.toLowerCase() },
-            select: { id: true, passkeys: { select: { credentialId: true, transports: true } } },
-          })
-        : null;
-      const known = user && user.passkeys.length > 0 ? user : null;
-      const rp = relyingParty(tenant);
-      const options = await generateAuthenticationOptions({
-        rpID: rp.rpID,
-        userVerification: 'required',
-        ...(known ? { allowCredentials: known.passkeys.map((p) => ({ id: p.credentialId, transports: asTransports(p.transports) })) } : {}),
-      });
-      const challengeId = await saveChallenge({
-        tenantId: tenant.id,
-        userId: known?.id ?? null,
-        purpose: 'LOGIN',
-        challenge: options.challenge,
-      });
+      const options = await generateAuthenticationOptions({ rpID: relyingParty(tenant).rpID, userVerification: 'required' });
+      const challengeId = await saveChallenge({ tenantId: tenant.id, userId: null, purpose: 'LOGIN', challenge: options.challenge });
       return res.json({ data: { challengeId, options } });
     });
   })
@@ -291,8 +273,7 @@ router.post(
       const challenge = await takeChallenge(body.challengeId, 'LOGIN');
       if (!challenge) return invalid();
       const stored = await prisma.passkey.findUnique({ where: { credentialId: body.response.id } });
-      // A challenge issued for one account only accepts that account's passkeys.
-      if (!stored || stored.tenantId !== tenant.id || (challenge.userId && challenge.userId !== stored.userId)) return invalid();
+      if (!stored || stored.tenantId !== tenant.id) return invalid();
 
       const user = await prisma.user.findFirst({
         where: { id: stored.userId, tenantId: tenant.id },

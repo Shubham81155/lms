@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { invalidateSessionCache, tenantIsBlocked, tenantIsReadOnly, TENANT_SUSPENDED_MESSAGE, TRIAL_ENDED_MESSAGE } from '../lib/session';
 import { logAuditEvent } from '../lib/audit';
-import { withSeat, tenantFeatures } from '../lib/features';
+import { takesSeat, withSeat, tenantFeatures } from '../lib/features';
 import { hashOneTimeToken } from '../lib/one-time-token';
 import { HttpError } from '../lib/http';
 import { dispatchWebhook } from '../lib/webhooks';
@@ -210,6 +210,12 @@ async function mutableUser(req: Request) {
   return u;
 }
 
+/** Applies a change to an account; one that makes it active again needs a free seat. */
+const updateUser = (u: { id: string; status: string }, tenantId: string, data: Prisma.UserUpdateInput) => {
+  const change = { where: { id: u.id }, data, select: SELECT };
+  return data.status === 'ACTIVE' && !takesSeat(u.status) ? withSeat(tenantId, (tx) => tx.user.update(change)) : prisma.user.update(change);
+};
+
 const statusOf = (active: boolean): 'ACTIVE' | 'SUSPENDED' => (active ? 'ACTIVE' : 'SUSPENDED');
 
 router.put(
@@ -220,15 +226,12 @@ router.put(
     if (!parsed.success) throw new ScimError(400, 'Invalid user resource', 'invalidValue');
     const b = parsed.data;
     if (b.userName.toLowerCase() !== u.email) throw new ScimError(400, 'userName cannot be changed', 'mutability');
-    const updated = await prisma.user.update({
-      where: { id: u.id },
-      data: {
-        ...(b.name?.givenName ? { firstName: b.name.givenName.trim() } : {}),
-        ...(b.name?.familyName ? { lastName: b.name.familyName.trim() } : {}),
-        ...(b.externalId !== undefined ? { idpSubjectId: b.externalId } : {}),
-        ...(b.active !== undefined ? { status: statusOf(b.active), tokenVersion: { increment: 1 } } : {}),
-      },
-      select: SELECT,
+    const updated = await updateUser(u, req.tenantId!, {
+      ...(b.name?.givenName ? { firstName: b.name.givenName.trim() } : {}),
+      ...(b.name?.familyName ? { lastName: b.name.familyName.trim() } : {}),
+      ...(b.externalId !== undefined ? { idpSubjectId: b.externalId } : {}),
+      // Directories resend `active` with every profile change; only a real change may end the person's sessions.
+      ...(b.active !== undefined && statusOf(b.active) !== u.status ? { status: statusOf(b.active), tokenVersion: { increment: 1 } } : {}),
     });
     invalidateSessionCache(u.id);
     await logAuditEvent({ tenantId: req.tenantId!, action: 'SCIM_USER_UPDATED', resourceType: 'USER', resourceId: u.id });
@@ -261,8 +264,10 @@ router.patch(
       for (const [path, raw] of entries) {
         const v = typeof raw === 'string' && /^(true|false)$/i.test(raw) ? raw.toLowerCase() === 'true' : raw;
         if (path === 'active' && typeof v === 'boolean') {
-          data.status = statusOf(v);
-          data.tokenVersion = { increment: 1 };
+          const status = statusOf(v);
+          delete data.status;
+          delete data.tokenVersion;
+          if (status !== u.status) Object.assign(data, { status, tokenVersion: { increment: 1 } });
         } else if (path === 'name.givenName' && typeof v === 'string') data.firstName = v.trim();
         else if (path === 'name.familyName' && typeof v === 'string') data.lastName = v.trim();
         else if (path === 'externalId' && typeof v === 'string') data.idpSubjectId = v;
@@ -273,7 +278,7 @@ router.patch(
         } else throw new ScimError(400, `Attribute "${path}" cannot be modified`, 'mutability');
       }
     }
-    const updated = Object.keys(data).length ? await prisma.user.update({ where: { id: u.id }, data, select: SELECT }) : u;
+    const updated = Object.keys(data).length ? await updateUser(u, req.tenantId!, data) : u;
     invalidateSessionCache(u.id);
     await logAuditEvent({
       tenantId: req.tenantId!,

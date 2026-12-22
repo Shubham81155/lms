@@ -116,6 +116,10 @@ const QuizLearnerView = z.object({
   course: CourseRef,
   attemptsUsed: z.number(),
   attemptsRemaining: z.number(),
+  /** An attempt is under way and can be continued, even when attemptsRemaining is 0. */
+  hasOpenAttempt: z.boolean(),
+  questionCount: z.number(),
+  /** Empty before the quiz opens and, for a timed quiz, until an attempt is started. */
   questions: z.array(
     z.object({
       id: z.string(),

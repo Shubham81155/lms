@@ -179,8 +179,10 @@ export const QuizAttempt = z.object({
   submissionId: z.string(),
   attemptNumber: z.number(),
   startedAt: z.string(),
-  /** Null for untimed quizzes. */
+  /** When the time limit runs out; null for untimed quizzes. */
   expiresAt: z.string().nullable(),
+  /** The server's clock, so a countdown does not depend on the learner's. */
+  serverTime: z.string(),
   resumed: z.boolean(),
 });
 
@@ -427,7 +429,7 @@ const PASSKEY_DOCS: Record<string, OperationDoc> = {
   },
   'POST /api/v1/auth/passkeys/login/options': {
     summary:
-      "Start a passkey sign-in, usernameless or for an e-mail. Public. The answer does not reveal whether the e-mail has an account. Options are built for the organisation's own address.",
+      "Start a passkey sign-in. Public. Usernameless: the browser offers the passkeys it holds, so nothing about any account is revealed. Options are built for the organisation's own address.",
     body: loginOptionsSchema,
     response: ok(PasskeyChallenge),
     errors: [400, 401, 403, 429],

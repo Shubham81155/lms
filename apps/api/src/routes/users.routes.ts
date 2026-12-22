@@ -8,7 +8,7 @@ import { GlobalRole, Prisma, UserStatus } from '@enterprise-lms/database';
 import { HttpError, route } from '../lib/http';
 import { pageMeta, paginationShape, parseBody, parseQuery } from '../lib/validate';
 import { COURSE_STAFF_ROLES, canSeeAllCourses, isAdminRole } from '../lib/access';
-import { withSeat } from '../lib/features';
+import { takesSeat, withSeat } from '../lib/features';
 import { sendInvitation } from '../lib/invitations';
 import { dispatchWebhook } from '../lib/webhooks';
 import { parseCsv } from '../lib/csv';
@@ -320,19 +320,21 @@ router.post(
         let userId = existingByEmail.get(row.email);
         if (row.status === 'CREATE') {
           try {
-            const user = await prisma.user.create({
-              data: {
-                tenantId,
-                email: row.email,
-                firstName: row.firstName,
-                lastName: row.lastName,
-                role: row.role,
-                status: 'INVITED',
-                passwordHash: null,
-                emailVerified: false,
-              },
-              select: { id: true },
-            });
+            const user = await withSeat(tenantId, (tx) =>
+              tx.user.create({
+                data: {
+                  tenantId,
+                  email: row.email,
+                  firstName: row.firstName,
+                  lastName: row.lastName,
+                  role: row.role,
+                  status: 'INVITED',
+                  passwordHash: null,
+                  emailVerified: false,
+                },
+                select: { id: true },
+              })
+            );
             userId = user.id;
             row.status = 'CREATED';
             created++;
@@ -340,7 +342,9 @@ router.post(
             void dispatchWebhook(tenantId, 'user.provisioned', { userId: user.id, email: row.email });
           } catch (err: unknown) {
             row.status = 'ERROR';
-            row.message = hasErrorCode(err, 'P2002') ? 'Already has an account' : 'Could not be created';
+            // The free seats were counted before the first row; another import or invitation may have taken some since.
+            const full = err instanceof HttpError && err.status === 409;
+            row.message = full ? err.message : hasErrorCode(err, 'P2002') ? 'Already has an account' : 'Could not be created';
             continue;
           }
         }
@@ -490,7 +494,10 @@ router.patch(
       }
     }
 
-    const updated = await prisma.user.update({ where: { id }, data, select: safeUserSelect });
+    const change = { where: { id }, data, select: safeUserSelect };
+    // Reactivating a suspended account takes a seat again.
+    const reactivates = input.status !== undefined && takesSeat(input.status) && !takesSeat(existing.status);
+    const updated = reactivates ? await withSeat(tenantId, (tx) => tx.user.update(change)) : await prisma.user.update(change);
     invalidateSessionCache(id);
 
     await logAuditEvent({

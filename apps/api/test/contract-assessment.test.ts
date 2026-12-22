@@ -147,18 +147,23 @@ describe('quizzes', () => {
     expect(JSON.stringify(staff.body)).toContain('isCorrect');
     optionIds = staff.body.data.questions.find((q: { id: unknown }) => q.id === mcId).optionsJson.map((o: { id: unknown }) => o.id);
 
+    // The quiz is timed: a learner gets no questions before starting.
     const learner = await s1.get(`${V1}/quizzes/${quizId}`);
     contract('GET /api/v1/quizzes/:id', learner, 200);
-    const text = JSON.stringify(learner.body);
-    for (const leak of ['isCorrect', 'correctAnswer', 'explanation', 'bloomLevel'])
-      expect(text, `learner view leaks ${leak}`).not.toContain(leak);
-    expect(learner.body.data.questions.length).toBe(2);
+    expect(learner.body.data).toMatchObject({ questions: [], questionCount: 2 });
   });
 
   it('runs an attempt: proctoring events, submit, submissions, manual grade', async () => {
     const start = await s1.post(`${V1}/quizzes/${quizId}/start`);
     expect(start.status).toBe(201);
     const attempt = start.body.data.submissionId;
+
+    const learner = await s1.get(`${V1}/quizzes/${quizId}`);
+    contract('GET /api/v1/quizzes/:id', learner, 200);
+    const text = JSON.stringify(learner.body);
+    for (const leak of ['isCorrect', 'correctAnswer', 'explanation', 'bloomLevel'])
+      expect(text, `learner view leaks ${leak}`).not.toContain(leak);
+    expect(learner.body.data.questions.length).toBe(2);
 
     const ev = await s1.post(`${V1}/proctoring/events`).send({ submissionId: attempt, eventType: 'TAB_SWITCH', severity: 'HIGH' });
     contract('POST /api/v1/proctoring/events', ev, 201);

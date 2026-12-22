@@ -44,6 +44,39 @@ export function buildAnswers(questions: QuizQuestionView[], values: Record<strin
   return out;
 }
 
+const DRAFT_PREFIX = 'lms.quiz.';
+
+/** Answers of an open attempt, kept in this browser so a reload or a closed window does not lose them. */
+export function loadDraft(submissionId: string): Record<string, AnswerValue> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(DRAFT_PREFIX + submissionId) ?? '{}');
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
+    return Object.fromEntries(
+      Object.entries(v).filter(([, a]) => typeof a === 'string' || (Array.isArray(a) && a.every((x) => typeof x === 'string')))
+    ) as Record<string, AnswerValue>;
+  } catch {
+    return {}; // no storage, or something else wrote there
+  }
+}
+
+export function saveDraft(submissionId: string, values: Record<string, AnswerValue>): void {
+  try {
+    localStorage.setItem(DRAFT_PREFIX + submissionId, JSON.stringify(values));
+  } catch {
+    /* storage is full or blocked: the attempt still works, it just cannot be restored */
+  }
+}
+
+/** Forgets one attempt's answers, or everyone's (at sign-out: the computer may be shared). */
+export function clearDrafts(submissionId?: string): void {
+  try {
+    const keys = submissionId ? [DRAFT_PREFIX + submissionId] : Object.keys(localStorage).filter((k) => k.startsWith(DRAFT_PREFIX));
+    for (const k of keys) localStorage.removeItem(k);
+  } catch {
+    /* no storage */
+  }
+}
+
 export const unanswered = (questions: QuizQuestionView[], values: Record<string, AnswerValue>) =>
   questions.filter((q) => !isAnswered(values[q.id]));
 

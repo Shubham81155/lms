@@ -74,7 +74,7 @@ function LoginForm() {
       return;
     }
     setIsSubmitting(true);
-    const result = await loginWithPasskey(email.trim() || undefined, rememberMe);
+    const result = await loginWithPasskey(rememberMe);
     if (result.success && result.targetRoute) {
       router.push(safeNextPath(searchParams.get('next')) ?? result.targetRoute);
       return;

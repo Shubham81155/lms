@@ -45,18 +45,20 @@ export const changePasswordSchema = z.object({
   newPassword: passwordSchema,
 });
 
-const limiter = (name: string, limit: number, message: string) =>
+const limiter = (name: string, limit: number, message: string, onlyFailures = false) =>
   rateLimit({
     store: rateLimitStore(name),
     passOnStoreError: true,
     windowMs: 15 * 60 * 1000,
     limit,
+    skipSuccessfulRequests: onlyFailures,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { error: message, code: 'RATE_LIMITED' },
   });
 
-const loginLimiter = limiter('login', config.LOGIN_RATE_LIMIT_MAX, 'Too many login attempts. Try again later.');
+// Failures only: a computer lab signing in from one address is not an attack.
+const loginLimiter = limiter('login', config.LOGIN_RATE_LIMIT_MAX, 'Too many login attempts. Try again later.', true);
 const tokenFlowLimiter = limiter('token-flow', config.TOKEN_FLOW_RATE_LIMIT_MAX, 'Too many requests. Try again later.');
 
 const publicUserSelect = {

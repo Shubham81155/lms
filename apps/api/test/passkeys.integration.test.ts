@@ -247,7 +247,7 @@ describe('passkey registration and management', () => {
 });
 
 describe('passkey sign-in', () => {
-  it('signs in usernameless and after an e-mail, issuing the normal session and updating the counter', async () => {
+  it('signs in usernameless, issuing the normal session and updating the counter', async () => {
     const { auth } = await addPasskey(await login('alice'));
 
     const usernameless = await signIn(auth);
@@ -257,9 +257,10 @@ describe('passkey sign-in', () => {
     expect((await usernameless.agent.get('/api/v1/auth/me')).status).toBe(200);
     expect(usernameless.start.body.data.options.allowCredentials).toBeUndefined();
 
+    // An e-mail sent by an older page is ignored: answering with its passkeys would reveal the account.
     const withEmail = await signIn(auth, { email: 'alice@x.edu' });
     expect(withEmail.res.status).toBe(200);
-    expect(withEmail.start.body.data.options.allowCredentials).toHaveLength(1);
+    expect(withEmail.start.body.data.options.allowCredentials).toBeUndefined();
 
     const stored = await admin.passkey.findFirstOrThrow({ where: { userId: 'alice' } });
     expect(stored.counter).toBe(2);
@@ -268,7 +269,10 @@ describe('passkey sign-in', () => {
   });
 
   it('does not reveal whether an e-mail has an account', async () => {
-    const known = await request(app).post('/api/v1/auth/passkeys/login/options').set('x-tenant-id', 'harvard').send({ email: 'bob@x.edu' });
+    const known = await request(app)
+      .post('/api/v1/auth/passkeys/login/options')
+      .set('x-tenant-id', 'harvard')
+      .send({ email: 'alice@x.edu' });
     const unknown = await request(app)
       .post('/api/v1/auth/passkeys/login/options')
       .set('x-tenant-id', 'harvard')

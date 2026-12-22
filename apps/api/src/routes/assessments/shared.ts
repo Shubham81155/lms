@@ -9,6 +9,22 @@ import { CourseAccess, canSeeAllCourses } from '../../lib/access';
 /** Extra seconds allowed beyond a quiz's time limit, to absorb network latency. */
 export const TIME_LIMIT_GRACE_SECONDS = 30;
 
+/** When the time a learner is given runs out. This is what they are shown; submits are accepted a little longer. */
+export const attemptDeadline = (startedAt: Date, timeLimitMins: number | null) =>
+  timeLimitMins ? new Date(startedAt.getTime() + timeLimitMins * 60_000) : null;
+
+/** Whether an attempt is past its time limit and the grace period, so it can no longer be submitted. */
+export function attemptExpired(startedAt: Date, timeLimitMins: number | null, now = new Date()): boolean {
+  const deadline = attemptDeadline(startedAt, timeLimitMins);
+  return !!deadline && deadline.getTime() + TIME_LIMIT_GRACE_SECONDS * 1000 < now.getTime();
+}
+
+/** The learner's attempt that is still under way, if any. */
+export async function openAttempt(quiz: { id: string; timeLimitMins: number | null }, userId: string) {
+  const open = await prisma.quizSubmission.findFirst({ where: { quizId: quiz.id, userId, submittedAt: null } });
+  return open && !attemptExpired(open.startedAt, quiz.timeLimitMins) ? open : null;
+}
+
 export const submissionListQuery = z.object({ ...paginationShape, userId: idSchema.optional() });
 
 export interface QuizQuestionOption {

@@ -192,7 +192,11 @@ const SubmissionRow: React.FC<{
 /** Everyone's attempts at one quiz, with grading for essay and code questions and the integrity record. */
 export const QuizResults: React.FC<{ quizId: string; onChanged: () => void }> = ({ quizId, onChanged }) => {
   const { t } = useLocale();
-  const subs = useApiData<{ data: Submission[]; pagination: { total: number } }>(`/api/v1/quizzes/${quizId}/submissions`, { limit: 100 });
+  const subs = useApiData<{ data: Submission[]; pagination: { total: number } }>(
+    `/api/v1/quizzes/${quizId}/submissions`,
+    {},
+    { allPages: true }
+  );
   const quiz = useApiData<{ data: { questions: Question[] } }>(`/api/v1/quizzes/${quizId}`);
   const proctoring = useApiData<{ data: ProctoringRow[] }>(`/api/v1/quizzes/${quizId}/proctoring`);
   const rows = subs.data?.data ?? [];

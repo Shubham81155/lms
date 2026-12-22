@@ -1,5 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { z } from 'zod';
 import { rateLimitStore } from '../lib/rate-limit-store';
 import { runWithTenant } from '@enterprise-lms/database';
@@ -155,10 +155,14 @@ const commitSchema = z.object({
     .refine((c) => Object.entries(c).reduce((n, [k, v]) => n + k.length + v.length, 0) <= 1024 * 1024, 'Too much data'),
 });
 
-/** Saves are database writes on a session-less origin: limited per address. */
+/** Saves are database writes on a session-less origin: limited per learner and package, as a whole class can share one address. */
 const commitLimiter = rateLimit({
   windowMs: 60_000,
   limit: 60,
+  keyGenerator: (req) => {
+    const claims = verifyLaunch(String(req.params.token));
+    return claims ? `${claims.t}:${claims.u}:${claims.p}` : ipKeyGenerator(req.ip ?? '');
+  },
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   store: rateLimitStore('scorm-commit'),
@@ -283,7 +287,7 @@ export function launcherHtml(title: string, version: string, launchPath: string,
     var out = {};
     for (var k in cmi) if (READ_ONLY.indexOf(k) < 0) out[k] = cmi[k];
     fetch(base + '__commit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cmi: out }), keepalive: !!keepalive, credentials: 'omit' })
-      .then(function (r) { return r.ok ? r.json() : null; }).then(function (r) { if (r) tell(r); }).catch(function () { dirty = true; });
+      .then(function (r) { if (!r.ok) { dirty = true; return null; } return r.json(); }).then(function (r) { if (r) tell(r); }).catch(function () { dirty = true; });
     return true;
   }
   function get(k) {
