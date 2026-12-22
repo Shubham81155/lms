@@ -698,7 +698,7 @@ router.post(
       throw new HttpError(403, 'Forbidden: Only a super admin can change an administrator’s password');
     }
 
-    await setPasswordAndRevokeSessions(id, newPassword);
+    await setPasswordAndRevokeSessions(id, newPassword, { removePasskeys: !isSelf });
     if (isSelf) await startSession(res, { id, role: target.role, email: target.email, tenantId });
 
     await logAuditEvent({
@@ -709,7 +709,7 @@ router.post(
       resourceId: id,
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
-      diffJson: { selfChange: isSelf },
+      diffJson: { selfChange: isSelf, passkeysRemoved: !isSelf },
     });
 
     return res.status(200).json({ success: true, message: 'Password updated successfully' });

@@ -14,12 +14,24 @@ export function mayResetPasswordOf(actorRole: string, targetRole: string): boole
 /**
  * Stores a new password and signs the account out everywhere: the token-version bump kills every issued
  * token, so a stolen session does not outlive the change. Callers re-issue a session for the person who made it.
+ * `removePasskeys` is for a reset, where the account may have been in someone else's hands: a passkey they added
+ * would still sign them in.
  */
-export async function setPasswordAndRevokeSessions(userId: string, newPassword: string): Promise<void> {
+export async function setPasswordAndRevokeSessions(
+  userId: string,
+  newPassword: string,
+  { removePasskeys = false }: { removePasskeys?: boolean } = {}
+): Promise<void> {
   const passwordHash = await hashPassword(newPassword);
   await prisma.user.update({
     where: { id: userId },
-    data: { passwordHash, failedLoginCount: 0, lockedUntil: null, tokenVersion: { increment: 1 } },
+    data: {
+      passwordHash,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      tokenVersion: { increment: 1 },
+      ...(removePasskeys ? { passkeys: { deleteMany: {} } } : {}),
+    },
   });
   invalidateSessionCache(userId);
 }

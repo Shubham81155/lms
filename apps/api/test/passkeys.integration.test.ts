@@ -348,6 +348,52 @@ describe('passkey sign-in', () => {
     ).toBe(true);
   });
 
+  it('a password reset removes the passkeys, by link or by an administrator; changing your own password keeps them', async () => {
+    const user = (id: string, role: 'STUDENT' | 'TENANT_ADMIN') =>
+      admin.user.create({
+        data: {
+          id,
+          tenantId: 't-h',
+          email: `${id}@x.edu`,
+          firstName: id,
+          lastName: 'L',
+          role,
+          passwordHash: bcrypt.hashSync(PASSWORD, 4),
+          emailVerified: true,
+        },
+      });
+    await user('resetter', 'STUDENT');
+    await user('reset-admin', 'TENANT_ADMIN');
+    const next = 'AnotherHorse2!';
+
+    const agent = await login('resetter');
+    const first = await addPasskey(agent);
+    const own = await agent.post('/api/v1/auth/change-password').send({ currentPassword: PASSWORD, newPassword: next });
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+    expect((await signIn(first.auth)).res.status).toBe(200);
+
+    const byAdmin = await (await login('reset-admin')).post('/api/v1/users/resetter/password').send({ newPassword: PASSWORD });
+    expect(byAdmin.status, JSON.stringify(byAdmin.body)).toBe(200);
+    expect((await signIn(first.auth)).res.status).toBe(401);
+
+    const second = await addPasskey(await login('resetter'));
+    const token = 'reset-token-0123456789-abcdef';
+    await admin.passwordResetToken.create({
+      data: {
+        tenantId: 't-h',
+        userId: 'resetter',
+        tokenHash: crypto.createHash('sha256').update(token).digest('hex'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const byLink = await request(app).post('/api/v1/auth/reset-password').send({ token, password: next });
+    expect(byLink.status, JSON.stringify(byLink.body)).toBe(200);
+    expect((await signIn(second.auth)).res.status).toBe(401);
+    // Nobody else's passkeys were touched.
+    expect(await admin.passkey.count({ where: { userId: 'resetter' } })).toBe(0);
+    expect(await admin.passkey.count({ where: { userId: 'alice' } })).toBeGreaterThan(0);
+  });
+
   it('limits an account to 10 passkeys', async () => {
     await admin.user.create({
       data: {

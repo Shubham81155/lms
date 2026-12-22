@@ -478,7 +478,7 @@ export const DOCS: Record<string, OperationDoc> = {
   },
   'POST /api/v1/auth/reset-password': {
     summary:
-      'Set a new password with a single-use reset token (also accepts an invitation). Signs out every existing session. `organization` names where to sign in, and its address.',
+      'Set a new password with a single-use reset token (also accepts an invitation). Signs out every existing session and removes all passkeys of the account. `organization` names where to sign in, and its address.',
     body: resetSchema,
     response: ok(
       z.object({ message: z.string(), organization: z.object({ slug: z.string(), name: z.string(), url: z.string() }).optional() })

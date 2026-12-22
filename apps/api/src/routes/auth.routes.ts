@@ -472,6 +472,8 @@ router.post('/reset-password', tokenFlowLimiter, async (req: Request, res: Respo
           emailVerified: true,
           status: 'ACTIVE',
           tokenVersion: { increment: 1 },
+          // Whoever had the account before the reset may have added a passkey, which would still sign them in.
+          passkeys: { deleteMany: {} },
         },
       });
       await tx.passwordResetToken.updateMany({

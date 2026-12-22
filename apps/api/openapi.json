@@ -12897,7 +12897,7 @@
     "/api/v1/auth/reset-password": {
       "post": {
         "operationId": "postAuthResetPassword",
-        "summary": "Set a new password with a single-use reset token (also accepts an invitation). Signs out every existing session. `organization` names where to sign in, and its address.",
+        "summary": "Set a new password with a single-use reset token (also accepts an invitation). Signs out every existing session and removes all passkeys of the account. `organization` names where to sign in, and its address.",
         "tags": [
           "auth"
         ],
