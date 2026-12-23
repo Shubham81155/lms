@@ -8,13 +8,14 @@ import { CourseStatus, ContentType, EnrollmentStatus, Prisma } from '@enterprise
 import { HttpError, route } from '../lib/http';
 import { httpUrl, idSchema, pageMeta, paginationShape, parseBody, parseQuery } from '../lib/validate';
 import { progressFromLessons } from '../lib/lesson-progress';
-import { recordLessonsDone } from '../lib/completion';
+import { autoComplete, recordLessonsDone } from '../lib/completion';
 import { assertAttachable, linkOrUpload } from '../lib/stored-files';
 import { recomputeCourseProgress } from '../lib/course-progress';
 import { copyCourse } from '../lib/course-copy';
 import { saveVersionOnPublish } from '../lib/course-versions';
 import { approvalRequired, assertMayPublish } from './course-review.routes';
 import { notify } from '../lib/notify';
+import { logger } from '../lib/logger';
 import { canSeeAllCourses, isAdminRole, requireContentAccess, requireCourseAccess, requireCourseEditor } from '../lib/access';
 
 const router = Router();
@@ -83,12 +84,12 @@ export const copyCourseSchema = z.object({
   shiftDays: z.number().int().min(-1000).max(1000).optional(),
 });
 
-/** A department must exist inside the caller's tenant (row-level security scopes this lookup). */
+/** A package of this course, or one its lessons already play (an older copy still points at the original's). */
 async function assertScormPackageOfCourse(scormPackageId: string | null | undefined, courseId: string) {
   if (!scormPackageId) return;
-  if (!(await prisma.scormPackage.findFirst({ where: { id: scormPackageId, courseId }, select: { id: true } }))) {
-    throw new HttpError(400, 'SCORM package not found in this course');
-  }
+  if (await prisma.scormPackage.findFirst({ where: { id: scormPackageId, courseId }, select: { id: true } })) return;
+  if (await prisma.lesson.findFirst({ where: { scormPackageId, module: { courseId } }, select: { id: true } })) return;
+  throw new HttpError(400, 'SCORM package not found in this course');
 }
 
 async function assertTermInTenant(termId: string | null | undefined) {
@@ -96,6 +97,7 @@ async function assertTermInTenant(termId: string | null | undefined) {
   if (!(await prisma.term.findFirst({ where: { id: termId }, select: { id: true } }))) throw new HttpError(400, 'Term not found');
 }
 
+/** A department must exist inside the caller's tenant (row-level security scopes this lookup). */
 async function assertDepartmentInTenant(departmentId: string | null | undefined) {
   if (!departmentId) return;
   const department = await prisma.department.findFirst({ where: { id: departmentId }, select: { id: true } });
@@ -341,7 +343,7 @@ router.put(
     await assertMayPublish(req, input.status, before.status);
     // Publishing or unpublishing settles any review in progress.
     const settlesReview = input.status !== undefined && input.status !== before.status && before.reviewStatus !== null;
-    const updated = await prisma.course.update({
+    const change: Prisma.CourseUpdateArgs = {
       where: { id },
       data: {
         code: input.code,
@@ -356,7 +358,10 @@ router.put(
         status: input.status,
         ...(settlesReview ? { reviewStatus: null, reviewNote: null } : {}),
       },
-    });
+    };
+    // Archived courses do not count towards the plan's course limit, so bringing one back takes a slot.
+    const unarchives = before.status === CourseStatus.ARCHIVED && input.status !== undefined && input.status !== CourseStatus.ARCHIVED;
+    const updated = await (unarchives ? withCourseSlot(tenantId, (tx) => tx.course.update(change)) : prisma.course.update(change));
 
     if (updated.status === CourseStatus.PUBLISHED && before.status !== CourseStatus.PUBLISHED) {
       await saveVersionOnPublish(tenantId, id, req.user!.id);
@@ -389,7 +394,11 @@ router.delete(
     const course = await prisma.course.findFirst({ where: { id, tenantId } });
     if (!course) throw new HttpError(404, 'Course not found');
 
-    const archived = await prisma.course.update({ where: { id }, data: { status: CourseStatus.ARCHIVED } });
+    const archived = await prisma.course.update({
+      where: { id },
+      // A review in progress ends here; approving it later would publish the archived course.
+      data: { status: CourseStatus.ARCHIVED, reviewStatus: null, reviewNote: null },
+    });
 
     await logAuditEvent({
       tenantId,
@@ -516,6 +525,7 @@ router.get(
 /**
  * GET /api/v1/courses/:id/progress
  * The caller's own lesson progress in this course: which lessons are finished and the resulting percentage.
+ * A learner who has finished everything the course now holds (lessons may have been removed since) completes it here.
  */
 router.get(
   '/:id/progress',
@@ -529,6 +539,9 @@ router.get(
       prisma.lesson.count({ where: { module: { courseId: id } } }),
       prisma.lessonProgress.findMany({ where: { courseId: id, userId }, select: { lessonId: true } }),
     ]);
+    if (totalLessons > 0 && done.length >= totalLessons && !req.tenantReadOnly) {
+      await autoComplete(id, userId).catch((err) => logger.warn({ err, courseId: id }, 'could not complete a finished course'));
+    }
     return res.status(200).json({
       data: {
         completedLessonIds: done.map((d) => d.lessonId),

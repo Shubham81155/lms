@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { logAuditEvent } from '../lib/audit';
 import { authenticateJWT, requireRole, tenantIdOf } from '../middleware/auth';
+import { SUPPORT_USER_EMAIL } from '../lib/support-access';
 import { HttpError, route } from '../lib/http';
 import { logger } from '../lib/logger';
 import { JsonObjectStream } from '../lib/json-stream';
@@ -54,13 +55,13 @@ router.get(
     const [tenant, byRole, byStatus, active, courses, enrollments, statements, submissions, certificates] = await Promise.all([
       prisma.tenant.findUnique({ where: { id: tenantId }, select: { tier: true, seatQuota: true } }),
       prisma.user.groupBy({ by: ['role'], where: { tenantId }, _count: true }),
-      prisma.user.groupBy({ by: ['status'], where: { tenantId }, _count: true }),
+      prisma.user.groupBy({ by: ['status'], where: { tenantId, email: { not: SUPPORT_USER_EMAIL } }, _count: true }),
       prisma.user.count({ where: { tenantId, lastLoginAt: { gte: since } } }),
       prisma.course.count({ where: { tenantId } }),
       prisma.enrollment.count({ where: { tenantId } }),
       prisma.xapiStatement.count({ where: { tenantId, timestamp: { gte: since } } }),
       prisma.assignmentSubmission.count({ where: { assignment: { tenantId }, submittedAt: { gte: since } } }),
-      prisma.certificate.count({ where: { enrollment: { tenantId } } }),
+      prisma.certificate.count({ where: { enrollment: { tenantId }, revokedAt: null } }),
     ]);
     const statusCount = Object.fromEntries(byStatus.map((s) => [s.status, s._count]));
     const seatsUsed = (statusCount.ACTIVE ?? 0) + (statusCount.INVITED ?? 0);
@@ -395,7 +396,7 @@ export const ssoSchema = z
   .object({
     issuer: z.string().url().max(2048),
     clientId: z.string().trim().min(1).max(256),
-    /** Required the first time; omit it later to keep the stored secret. */
+    /** Required the first time and when the issuer changes; otherwise omit it to keep the stored secret. */
     clientSecret: z.string().min(8).max(2048).optional(),
     enabled: z.boolean(),
     allowedDomains: z.array(domain).max(50).default([]),
@@ -447,6 +448,9 @@ router.put(
     const body = parseBody(req, ssoSchema);
     const existing = await prisma.ssoConnection.findUnique({ where: { tenantId } });
     if (!existing && !body.clientSecret) throw new HttpError(400, 'A client secret is required');
+    // The stored secret belongs to the provider it was entered for; it is never sent to another one.
+    if (existing && !body.clientSecret && existing.issuer.replace(/\/+$/, '') !== body.issuer.replace(/\/+$/, ''))
+      throw HttpError.coded(400, 'SSO_SECRET_REQUIRED', 'Enter the client secret again: the issuer has changed');
 
     if (body.enabled) {
       try {

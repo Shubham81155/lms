@@ -792,7 +792,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Staff, admins and auditors browse the tenant's statements; everyone else sees only their own. */
+        /** Admins and auditors browse the tenant's statements; instructors and assistants see their learners' statements about the courses they teach; everyone else sees only their own. */
         get: operations["getAnalyticsXapiStream"];
         put?: never;
         post?: never;
@@ -1512,7 +1512,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Administrators: start a subscription (plan, MONTH or YEAR, seats). Needs billing details (409) and at least as many seats as are in use. Returns Razorpay's hosted payment page (`shortUrl`); the subscription becomes active when the webhook confirms payment. 503 when online payment is not set up. Audited. */
+        /** Administrators: start a subscription (plan, MONTH or YEAR, seats). Needs billing details (409) and at least as many seats as are in use. 409 PAYMENT_IN_PROGRESS while an earlier payment is being confirmed, PAYMENT_STATE_UNKNOWN when that cannot be checked, PLAN_PRICE_CHANGED when the price has just changed. Returns Razorpay's hosted payment page (`shortUrl`); the subscription becomes active when the webhook confirms payment. 503 when online payment is not set up. Audited. */
         post: operations["postBillingSubscribe"];
         delete?: never;
         options?: never;
@@ -1580,7 +1580,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** iCalendar feed of the same events (Google/Outlook/Apple). */
+        /** iCalendar feed of the same events (Google/Outlook/Apple), from 30 days ago unless `from` is given. With more than 500 the soonest are kept and X-Export-Truncated: true is sent. */
         get: operations["getCalendarExportIcs"];
         put?: never;
         post?: never;
@@ -2399,7 +2399,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Report progress. Learners are capped below 100; staff may complete the course and set a final grade. */
+        /** Report progress. Learners are capped below 100; the instructor or an administrator may complete the course and set a final grade. In a course with a gradebook the grade is the approved course grade; sending one, or completing without one, answers 409 GRADE_NEEDS_APPROVAL. */
         patch: operations["patchEnrollmentsIdProgress"];
         trace?: never;
     };
@@ -2480,7 +2480,7 @@ export interface paths {
         };
         /** Course staff: the deadline extensions granted on one assignment or quiz. */
         get: operations["getExtensions"];
-        /** Course staff: give one enrolled learner a later due date on an assignment or quiz (later than the course-wide date, in the future). The learner is notified; audited. */
+        /** Course staff: give one enrolled learner a later due date on an assignment or quiz (later than the course-wide date, in the future; 409 EXTENSION_NO_DUE_DATE when it has none). The learner is notified; audited. */
         put: operations["putExtensions"];
         post?: never;
         delete?: never;
@@ -2910,6 +2910,23 @@ export interface paths {
         put?: never;
         /** Platform operator: assign a plan to an organisation by hand (seats default to the plan's limit; `planId` null removes a manual assignment). Applies the tier and seat quota and ends a trial or lapse. 409 for an organisation that pays through Razorpay. Audited in both trails. */
         post: operations["postOperatorOrganizationsIdPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/organizations/{id}/subscription/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Platform operator: end an organisation's Razorpay subscription now. The organisation becomes read-only until a plan is assigned or it is made active; a checkout never paid is just closed. 409 NO_SUBSCRIPTION or SUBSCRIPTION_NOT_PAID_ONLINE, 502 PAYMENT_PROVIDER_FAILED (nothing changed). Audited in both trails. */
+        post: operations["postOperatorOrganizationsIdSubscriptionCancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3531,6 +3548,23 @@ export interface paths {
         get: operations["getPrivacyGrievanceOfficer"];
         /** Administrators: set the grievance officer (name and e-mail together, or both null to clear) and the response time. Audited. */
         put: operations["putPrivacyGrievanceOfficer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/privacy/grievance-officer/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Administrators: the grievance officer and response time of the caller's own organisation, for the form that edits them. */
+        get: operations["getPrivacyGrievanceOfficerSettings"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -5041,7 +5075,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The filtered audit trail as CSV, newest first, at most 50,000 rows (sent as an attachment). */
+            /** @description The filtered audit trail as CSV, newest first, at most 50,000 rows (sent as an attachment). The header X-Export-Truncated is "true" when there were more. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11035,6 +11069,7 @@ export interface operations {
                             seats: number | null;
                             currentPeriodEnd: string | null;
                             cancelAtPeriodEnd: boolean;
+                            assignedByOperator: boolean;
                             pending: boolean;
                             pendingSince: string | null;
                             usage: {
@@ -11113,6 +11148,7 @@ export interface operations {
                             seats: number | null;
                             currentPeriodEnd: string | null;
                             cancelAtPeriodEnd: boolean;
+                            assignedByOperator: boolean;
                             pending: boolean;
                             pendingSince: string | null;
                             usage: {
@@ -11419,6 +11455,7 @@ export interface operations {
                             seats: number | null;
                             currentPeriodEnd: string | null;
                             cancelAtPeriodEnd: boolean;
+                            assignedByOperator: boolean;
                             pending: boolean;
                             pendingSince: string | null;
                             usage: {
@@ -11987,6 +12024,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         valid: boolean;
+                        revoked: boolean;
                         certificateNumber: string;
                         issuedAt: string;
                         expiresAt: string | null;
@@ -17172,6 +17210,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Conflict with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteExtensionsId: {
@@ -18917,6 +18964,77 @@ export interface operations {
             };
             /** @description Conflict with the current state */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postOperatorOrganizationsIdSubscriptionCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            cancelled: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in, or the session was revoked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22484,6 +22602,64 @@ export interface operations {
             };
         };
     };
+    getPrivacyGrievanceOfficerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            organisation: string;
+                            officer: {
+                                name: string;
+                                email: string;
+                                phone: string | null;
+                                address: string | null;
+                            } | null;
+                            responseDays: number | null;
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in, or the session was revoked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getPrivacyGuardianConsent: {
         parameters: {
             query: {
@@ -22874,7 +23050,19 @@ export interface operations {
                         forum: {
                             threads: unknown[];
                             posts: unknown[];
+                            votes: unknown[];
+                            flags: unknown[];
                         };
+                        lessonProgress: unknown[];
+                        deadlineExtensions: unknown[];
+                        uploads: unknown[];
+                        passkeys: unknown[];
+                        dataRequests: unknown[];
+                        teaching: {
+                            courses: unknown[];
+                            announcements: unknown[];
+                        };
+                        guardianConsentRequests: unknown[];
                         liveAttendance: unknown[];
                         learningActivity: unknown[];
                         guardianLinks: unknown[];
@@ -24035,7 +24223,19 @@ export interface operations {
                         forum: {
                             threads: unknown[];
                             posts: unknown[];
+                            votes: unknown[];
+                            flags: unknown[];
                         };
+                        lessonProgress: unknown[];
+                        deadlineExtensions: unknown[];
+                        uploads: unknown[];
+                        passkeys: unknown[];
+                        dataRequests: unknown[];
+                        teaching: {
+                            courses: unknown[];
+                            announcements: unknown[];
+                        };
+                        guardianConsentRequests: unknown[];
                         liveAttendance: unknown[];
                         learningActivity: unknown[];
                         guardianLinks: unknown[];

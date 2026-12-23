@@ -25,7 +25,7 @@ export const FEATURE_LABELS: Record<string, { label: string; hint: string }> = {
   scim: { label: 'SCIM provisioning', hint: 'Sync accounts from your directory.' },
   aiAssistant: {
     label: 'AI assistance',
-    hint: 'Study tutor for learners and course-outline drafts for instructors. Questions and course content are sent to Google Gemini.',
+    hint: 'Study tutor for learners and course-outline drafts for instructors. Questions and course content are sent to the AI provider in use.',
   },
 };
 
@@ -42,8 +42,9 @@ export const FeaturesPanel: React.FC = () => {
         <p className="text-xs text-ink-muted">{t('orgadm.features.intro')}</p>
       </div>
       {error && <Banner kind="error">{error}</Banner>}
+      {!data && !error && <p className="text-xs text-ink-subtle">{t('common.loading')}</p>}
       <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {Object.entries(FEATURE_LABELS).map(([key, meta]) => {
+        {Object.entries(data ? FEATURE_LABELS : {}).map(([key, meta]) => {
           const on = !!data?.data?.[key];
           return (
             <li key={key} className="bg-canvas border border-line rounded-2xl p-4 flex items-center justify-between gap-3">
@@ -186,8 +187,9 @@ interface Delivery {
 
 const Deliveries: React.FC<{ id: string }> = ({ id }) => {
   const t = useT();
-  const { data, isLoading } = useApiData<{ data: Delivery[] }>(`/api/v1/admin/webhooks/${id}/deliveries`);
+  const { data, isLoading, error } = useApiData<{ data: Delivery[] }>(`/api/v1/admin/webhooks/${id}/deliveries`);
   if (isLoading) return <div className="text-[11px] text-ink-subtle">{t('common.loading')}</div>;
+  if (error) return <Banner kind="error">{error}</Banner>;
   const rows = (data?.data ?? []).slice(0, 10);
   if (rows.length === 0) return <div className="text-[11px] text-ink-subtle">{t('orgadm.hooks.noDeliveries')}</div>;
   return (
@@ -300,7 +302,7 @@ export const WebhooksPanel: React.FC<{ available: boolean }> = ({ available }) =
       </form>
 
       <ul className="space-y-2">
-        {(data?.data ?? []).length === 0 && <li className="text-xs text-ink-subtle">{t('orgadm.hooks.empty')}</li>}
+        {data?.data.length === 0 && <li className="text-xs text-ink-subtle">{t('orgadm.hooks.empty')}</li>}
         {(data?.data ?? []).map((ep) => (
           <li key={ep.id} className="bg-canvas border border-line rounded-2xl p-4 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">

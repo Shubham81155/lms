@@ -109,13 +109,14 @@ export function tablePlans(): TablePlan[] {
 /**
  * Delegates of the tables that carry tenantId without a foreign key to Tenant (support passes and hand-offs, token
  * tables): deleting the Tenant row does not cascade to them, so the deletion removes their rows by tenantId.
+ * Invoices are left out: they are the seller's tax records and must outlive the customer.
  */
 export function unlinkedTenantDelegates(): string[] {
   return models()
     .filter(
       (m) =>
         hasTenantId(m) &&
-        !['TenantExport', 'TenantDeletion'].includes(m.name) &&
+        !['TenantExport', 'TenantDeletion', 'Invoice'].includes(m.name) &&
         !m.fields.some((f) => f.kind === 'object' && f.type === 'Tenant')
     )
     .map((m) => m.name[0].toLowerCase() + m.name.slice(1));

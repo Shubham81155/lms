@@ -9,8 +9,8 @@ import { authenticateJWT, tenantIdOf } from '../middleware/auth';
 import { HttpError, route } from '../lib/http';
 import { idSchema, parseBody } from '../lib/validate';
 import { requireContentAccess, requireCourseEditor, requireCourseStaff } from '../lib/access';
-import { notify } from '../lib/notify';
-import { isPresent, issueJoinToken, liveConfigured, roomNameFor, secondsBetween } from '../lib/livekit';
+import { notifyMany } from '../lib/notify';
+import { closeRoom, isPresent, issueJoinToken, JOIN_TOKEN_SECONDS, liveConfigured, roomNameFor, secondsBetween } from '../lib/livekit';
 
 // Mounted at /api/v1. Live classes: course editors schedule, start and end sessions; enrolled
 // learners and course staff join with a signed token that limits what they can do in the room.
@@ -21,8 +21,6 @@ router.use(['/live-sessions', '/courses/:courseId/live-sessions'], authenticateJ
 const ACTIVE_ENROLLMENT = ['ENROLLED', 'IN_PROGRESS', 'COMPLETED'] as const;
 /** A session can be created this far in the past (clock drift, "starting now"). */
 const PAST_GRACE_MS = 5 * 60_000;
-/** Tokens outlive the scheduled end a little, for a session that overruns. */
-const TOKEN_GRACE_SECONDS = 30 * 60;
 
 export const createSchema = z.object({
   title: z.string().trim().min(2).max(200),
@@ -89,13 +87,17 @@ router.get(
       where: { courseId: access.course.id, tenantId: tenantIdOf(req), status: { not: 'CANCELLED' } },
       orderBy: { scheduledAt: 'desc' },
       take: 50,
-      include: { attendance: { select: { userId: true, totalSeconds: true } } },
+      include: {
+        // Staff need the number of people; a learner only their own record.
+        _count: { select: { attendance: true } },
+        attendance: { where: { userId: req.user!.id }, select: { totalSeconds: true } },
+      },
     });
     return res.json({
       configured: liveConfigured(),
       data: sessions.map((s) => {
-        const mine = s.attendance.find((a) => a.userId === req.user!.id);
-        return view(s, access.isStaff ? { attendeeCount: s.attendance.length } : { attended: !!mine && isPresent(mine.totalSeconds) });
+        const mine = s.attendance[0];
+        return view(s, access.isStaff ? { attendeeCount: s._count.attendance } : { attended: !!mine && isPresent(mine.totalSeconds) });
       }),
     });
   })
@@ -135,17 +137,15 @@ router.post(
         ...body,
       },
     });
-    await Promise.all(
-      (await enrolledLearnerIds(access.course.id)).map((userId) =>
-        notify({
-          tenantId,
-          userId,
-          category: 'LIVE',
-          title: `Live class scheduled: ${body.title}`,
-          body: `Starts ${body.scheduledAt.toISOString().replace('T', ' ').slice(0, 16)} UTC`,
-          link: `/courses/${access.course.id}/live`,
-        })
-      )
+    await notifyMany(
+      (await enrolledLearnerIds(access.course.id)).map((userId) => ({
+        tenantId,
+        userId,
+        category: 'LIVE',
+        title: `Live class scheduled: ${body.title}`,
+        body: `Starts ${body.scheduledAt.toISOString().replace('T', ' ').slice(0, 16)} UTC`,
+        link: `/courses/${access.course.id}/live`,
+      }))
     );
     await audit(req, 'LIVE_SESSION_SCHEDULED', session.id, { courseId: access.course.id, scheduledAt: body.scheduledAt });
     return res.status(201).json({ data: view(session) });
@@ -217,10 +217,14 @@ router.post(
     const claimed = await prisma.liveSession.updateMany({ where: { id: s.id, status: 'SCHEDULED' }, data: { status: 'CANCELLED' } });
     if (claimed.count !== 1) throw new HttpError(409, 'Only a class that has not started can be cancelled');
     if (s.calendarEventId) await prisma.calendarEvent.deleteMany({ where: { id: s.calendarEventId } });
-    await Promise.all(
-      (await enrolledLearnerIds(s.courseId)).map((userId) =>
-        notify({ tenantId, userId, category: 'LIVE', title: `Live class cancelled: ${s.title}`, link: `/courses/${s.courseId}/live` })
-      )
+    await notifyMany(
+      (await enrolledLearnerIds(s.courseId)).map((userId) => ({
+        tenantId,
+        userId,
+        category: 'LIVE',
+        title: `Live class cancelled: ${s.title}`,
+        link: `/courses/${s.courseId}/live`,
+      }))
     );
     await audit(req, 'LIVE_SESSION_CANCELLED', s.id);
     return res.json({ data: { id: s.id, status: 'CANCELLED' } });
@@ -246,17 +250,15 @@ router.post(
       if (current.status === 'LIVE') return res.json({ data: view(current) });
       throw new HttpError(409, 'This class has already ended or been cancelled');
     }
-    await Promise.all(
-      (await enrolledLearnerIds(s.courseId)).map((userId) =>
-        notify({
-          tenantId,
-          userId,
-          category: 'LIVE',
-          title: `Live now: ${s.title}`,
-          body: 'Join from your dashboard.',
-          link: `/courses/${s.courseId}/live`,
-        })
-      )
+    await notifyMany(
+      (await enrolledLearnerIds(s.courseId)).map((userId) => ({
+        tenantId,
+        userId,
+        category: 'LIVE',
+        title: `Live now: ${s.title}`,
+        body: 'Join from your dashboard.',
+        link: `/courses/${s.courseId}/live`,
+      }))
     );
     await audit(req, 'LIVE_SESSION_STARTED', s.id);
     return res.json({ data: view(await loadSession(req, s.id)) });
@@ -284,6 +286,7 @@ router.post(
     const claimed = await prisma.liveSession.updateMany({ where: { id: s.id, status: 'LIVE' }, data: { status: 'ENDED', endedAt: now } });
     if (claimed.count !== 1) throw new HttpError(409, 'Only a class that is live can be ended');
     await closeOpenAttendance(s.id, now);
+    closeRoom(s.roomName); // everyone still in it is disconnected
     await audit(req, 'LIVE_SESSION_ENDED', s.id);
     return res.json({ data: view(await loadSession(req, s.id)) });
   })
@@ -309,8 +312,6 @@ router.post(
 
     const person = await prisma.user.findFirst({ where: { id: user.id }, select: { firstName: true, lastName: true } });
     const isEditor = access.canEdit;
-    const endsAt = s.scheduledAt.getTime() + s.durationMins * 60_000;
-    const ttlSeconds = Math.max(15 * 60, Math.min(12 * 3600, Math.ceil((endsAt - Date.now()) / 1000) + TOKEN_GRACE_SECONDS));
     const role = isEditor ? 'HOST' : access.isStaff ? 'ASSISTANT' : 'LEARNER';
 
     const token = issueJoinToken({
@@ -320,7 +321,7 @@ router.post(
       canPublish: access.isStaff || s.allowStudentVideo,
       roomAdmin: isEditor,
       role,
-      ttlSeconds,
+      ttlSeconds: JOIN_TOKEN_SECONDS,
     });
 
     const existing = await prisma.liveAttendance.findUnique({ where: { sessionId_userId: { sessionId: s.id, userId: user.id } } });
@@ -347,7 +348,7 @@ router.get(
       prisma.liveAttendance.findMany({ where: { sessionId: s.id } }),
     ]);
     const byUser = new Map(records.map((r) => [r.userId, r]));
-    const now = new Date();
+    const now = s.endedAt ?? new Date();
     const rows = enrolled.map(({ user }) => {
       const r = byUser.get(user.id);
       // Someone still in the room is counted up to now.

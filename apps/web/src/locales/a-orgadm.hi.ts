@@ -48,6 +48,8 @@ export const orgadmHi: Record<keyof typeof orgadmEn, string> = {
   'orgadm.terms.edit': 'संपादित करें',
   'orgadm.terms.deleteTitle': 'पहले इसके पाठ्यक्रम किसी दूसरे सत्र में ले जाएँ',
   'orgadm.terms.deleteAria': 'सत्र {name} हटाएँ',
+  'orgadm.terms.deleteAsk': 'सत्र {name} हटाएँ?',
+  'orgadm.terms.deleteConfirm': 'हटाएँ',
   'orgadm.brand.title': 'ब्रांडिंग (व्हाइट-लेबल)',
   'orgadm.brand.intro': 'आपके साइन-इन पेज पर दिखाई जाती है। डोमेन:',
   'orgadm.brand.subdomain': '{slug} (सबडोमेन)',
@@ -132,7 +134,7 @@ export const orgadmHi: Record<keyof typeof orgadmEn, string> = {
   'orgadm.feature.scim.hint': 'अपनी डायरेक्टरी से खाते सिंक करें।',
   'orgadm.feature.aiAssistant.label': 'AI सहायता',
   'orgadm.feature.aiAssistant.hint':
-    'शिक्षार्थियों के लिए अध्ययन ट्यूटर और प्रशिक्षकों के लिए पाठ्यक्रम-रूपरेखा के मसौदे। प्रश्न और पाठ्यक्रम की सामग्री Google Gemini को भेजी जाती है।',
+    'शिक्षार्थियों के लिए अध्ययन ट्यूटर और प्रशिक्षकों के लिए पाठ्यक्रम-रूपरेखा के मसौदे। प्रश्न और पाठ्यक्रम की सामग्री उपयोग में मौजूद AI प्रदाता को भेजी जाती है।',
   'orgadm.usage.title': 'उपयोग और सीटें',
   'orgadm.usage.plan': 'प्लान: {tier}। सीटों में सक्रिय और आमंत्रित खाते गिने जाते हैं।',
   'orgadm.usage.planQuota': 'प्लान: {tier}। सीटों में सक्रिय और आमंत्रित खाते गिने जाते हैं; आपके प्लान में {quota} की अनुमति है।',
@@ -195,6 +197,8 @@ export const orgadmHi: Record<keyof typeof orgadmEn, string> = {
   'orgadm.ai.enabled': 'इस संगठन के लिए AI सहायता चालू है',
   'orgadm.ai.save': 'AI सेटिंग सहेजें',
   'orgadm.ai.removeKey': 'सहेजी गई कुंजी हटाएँ',
+  'orgadm.ai.removeAsk': 'कुंजी वापस नहीं लाई जा सकती। इसे हटाएँ?',
+  'orgadm.ai.removeConfirm': 'कुंजी हटाएँ',
   'orgadm.ai.lastChanged': 'अंतिम बदलाव {when}',
   'orgadm.domain.title': 'कस्टम डोमेन',
   'orgadm.domain.intro':
@@ -241,8 +245,7 @@ export const orgadmHi: Record<keyof typeof orgadmEn, string> = {
   'orgadm.off.final': 'अंतिम',
   'orgadm.off.availableUntil': '{date} तक उपलब्ध',
   'orgadm.off.download': 'ZIP डाउनलोड करें',
-  'orgadm.off.msg.export':
-    'निर्यात तैयार किया जा रहा है। इसमें आमतौर पर कुछ मिनट लगते हैं; तैयार होने पर देखने के लिए इस भाग को रीलोड करें।',
+  'orgadm.off.msg.export': 'निर्यात तैयार किया जा रहा है। इसमें आमतौर पर कुछ मिनट लगते हैं; यह भाग अपने आप अपडेट होता है।',
   'orgadm.off.msg.scheduledOperator': 'हटाना निर्धारित हो गया है; संगठन के प्रशासकों को ई-मेल भेज दिया गया है।',
   'orgadm.off.msg.scheduled': 'हटाना निर्धारित हो गया है। आपके प्रशासकों को ई-मेल भेज दिया गया है।',
   'orgadm.off.msg.cancelled': 'हटाना रद्द कर दिया गया है। कुछ भी नहीं हटाया जाएगा।',

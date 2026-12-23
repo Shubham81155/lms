@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { useAction } from '@/hooks/useApiData';
+import { errorMessage, useAction } from '@/hooks/useApiData';
 import { useT } from '@/lib/i18n';
 import { Button, Input } from '@/components/ui';
 import { Banner } from '@/components/admin/identity/Banner';
@@ -15,7 +15,11 @@ export const MinorControls: React.FC<{ person: Person; onNotice: (n: Notice) => 
   const t = useT();
   const { busy, error, run, clearError } = useAction();
   const [status, setStatus] = useState<MinorStatus | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [email, setEmail] = useState('');
+  const tRef = useRef(t);
+  tRef.current = t;
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const name = `${person.firstName} ${person.lastName}`;
 
@@ -23,7 +27,7 @@ export const MinorControls: React.FC<{ person: Person; onNotice: (n: Notice) => 
     let live = true;
     api.get<{ data: MinorStatus }>(`/api/v1/privacy/users/${person.id}/minor`).then(
       (r) => live && setStatus(r.data),
-      () => {}
+      (e) => live && setLoadError(errorMessage(e, undefined, tRef.current))
     );
     return () => {
       live = false;
@@ -34,6 +38,7 @@ export const MinorControls: React.FC<{ person: Person; onNotice: (n: Notice) => 
     run(async () => {
       const r = await api.put<{ data: MinorStatus }>(`/api/v1/privacy/users/${person.id}/minor`, { isMinor });
       setStatus(r.data);
+      setConfirmClear(false);
       onNotice({
         kind: 'ok',
         text: t(isMinor ? 'people.minor.markedNotice' : 'people.minor.clearedNotice', { name }),
@@ -55,6 +60,7 @@ export const MinorControls: React.FC<{ person: Person; onNotice: (n: Notice) => 
   return (
     <div className="space-y-2 border-t border-line pt-3" role="group" aria-label={t('people.minor.group', { name })}>
       <p className="text-xs font-bold text-ink">{t('people.minor.title')}</p>
+      {loadError && <Banner kind="error">{loadError}</Banner>}
       {error && <Banner kind="error">{error}</Banner>}
       {status && (
         <p className="text-[11px] text-ink-muted" role="status">
@@ -77,7 +83,7 @@ export const MinorControls: React.FC<{ person: Person; onNotice: (n: Notice) => 
           type="button"
           variant="ghost"
           size="sm"
-          disabled={busy || status?.isMinor === true}
+          disabled={busy || !status || status.isMinor}
           onClick={() => {
             clearError();
             setMinor(true);
@@ -89,15 +95,26 @@ export const MinorControls: React.FC<{ person: Person; onNotice: (n: Notice) => 
           type="button"
           variant="ghost"
           size="sm"
-          disabled={busy || status?.isMinor === false}
+          disabled={busy || !status?.isMinor || confirmClear}
           onClick={() => {
             clearError();
-            setMinor(false);
+            setConfirmClear(true);
           }}
         >
           {t('people.minor.clear')}
         </Button>
       </div>
+      {confirmClear && status?.isMinor && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-xs">
+          <span className="text-ink">{t('people.minor.clearAsk', { name })}</span>
+          <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => setMinor(false)}>
+            {t('people.minor.clear')}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmClear(false)}>
+            {t('people.row.cancel')}
+          </Button>
+        </div>
+      )}
       {status?.isMinor && !status.guardianConsentAt && (
         <form onSubmit={ask} className="flex flex-wrap items-end gap-2">
           <label className="space-y-1 text-xs font-semibold text-ink-muted">

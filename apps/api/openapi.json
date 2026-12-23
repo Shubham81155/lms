@@ -990,7 +990,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The filtered audit trail as CSV, newest first, at most 50,000 rows (sent as an attachment).",
+            "description": "The filtered audit trail as CSV, newest first, at most 50,000 rows (sent as an attachment). The header X-Export-Truncated is \"true\" when there were more.",
             "content": {
               "text/csv": {
                 "schema": {
@@ -5856,7 +5856,7 @@
                   "name": {
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 100
+                    "maxLength": 120
                   },
                   "logoUrl": {
                     "anyOf": [
@@ -8737,7 +8737,7 @@
     "/api/v1/analytics/xapi/stream": {
       "get": {
         "operationId": "getAnalyticsXapiStream",
-        "summary": "Staff, admins and auditors browse the tenant's statements; everyone else sees only their own.",
+        "summary": "Admins and auditors browse the tenant's statements; instructors and assistants see their learners' statements about the courses they teach; everyone else sees only their own.",
         "tags": [
           "analytics"
         ],
@@ -13327,6 +13327,9 @@
                         "cancelAtPeriodEnd": {
                           "type": "boolean"
                         },
+                        "assignedByOperator": {
+                          "type": "boolean"
+                        },
                         "pending": {
                           "type": "boolean"
                         },
@@ -13408,6 +13411,7 @@
                         "seats",
                         "currentPeriodEnd",
                         "cancelAtPeriodEnd",
+                        "assignedByOperator",
                         "pending",
                         "pendingSince",
                         "usage",
@@ -13557,6 +13561,9 @@
                         "cancelAtPeriodEnd": {
                           "type": "boolean"
                         },
+                        "assignedByOperator": {
+                          "type": "boolean"
+                        },
                         "pending": {
                           "type": "boolean"
                         },
@@ -13638,6 +13645,7 @@
                         "seats",
                         "currentPeriodEnd",
                         "cancelAtPeriodEnd",
+                        "assignedByOperator",
                         "pending",
                         "pendingSince",
                         "usage",
@@ -14211,6 +14219,9 @@
                         "cancelAtPeriodEnd": {
                           "type": "boolean"
                         },
+                        "assignedByOperator": {
+                          "type": "boolean"
+                        },
                         "pending": {
                           "type": "boolean"
                         },
@@ -14292,6 +14303,7 @@
                         "seats",
                         "currentPeriodEnd",
                         "cancelAtPeriodEnd",
+                        "assignedByOperator",
                         "pending",
                         "pendingSince",
                         "usage",
@@ -14354,7 +14366,7 @@
     "/api/v1/billing/subscribe": {
       "post": {
         "operationId": "postBillingSubscribe",
-        "summary": "Administrators: start a subscription (plan, MONTH or YEAR, seats). Needs billing details (409) and at least as many seats as are in use. Returns Razorpay's hosted payment page (`shortUrl`); the subscription becomes active when the webhook confirms payment. 503 when online payment is not set up. Audited.",
+        "summary": "Administrators: start a subscription (plan, MONTH or YEAR, seats). Needs billing details (409) and at least as many seats as are in use. 409 PAYMENT_IN_PROGRESS while an earlier payment is being confirmed, PAYMENT_STATE_UNKNOWN when that cannot be checked, PLAN_PRICE_CHANGED when the price has just changed. Returns Razorpay's hosted payment page (`shortUrl`); the subscription becomes active when the webhook confirms payment. 503 when online payment is not set up. Audited.",
         "tags": [
           "billing"
         ],
@@ -15257,7 +15269,7 @@
     "/api/v1/calendar/export.ics": {
       "get": {
         "operationId": "getCalendarExportIcs",
-        "summary": "iCalendar feed of the same events (Google/Outlook/Apple).",
+        "summary": "iCalendar feed of the same events (Google/Outlook/Apple), from 30 days ago unless `from` is given. With more than 500 the soonest are kept and X-Export-Truncated: true is sent.",
         "tags": [
           "calendar"
         ],
@@ -15342,6 +15354,9 @@
                     "valid": {
                       "type": "boolean"
                     },
+                    "revoked": {
+                      "type": "boolean"
+                    },
                     "certificateNumber": {
                       "type": "string"
                     },
@@ -15376,6 +15391,7 @@
                   },
                   "required": [
                     "valid",
+                    "revoked",
                     "certificateNumber",
                     "issuedAt",
                     "expiresAt",
@@ -25793,7 +25809,7 @@
     "/api/v1/enrollments/{id}/progress": {
       "patch": {
         "operationId": "patchEnrollmentsIdProgress",
-        "summary": "Report progress. Learners are capped below 100; staff may complete the course and set a final grade.",
+        "summary": "Report progress. Learners are capped below 100; the instructor or an administrator may complete the course and set a final grade. In a course with a gradebook the grade is the approved course grade; sending one, or completing without one, answers 409 GRADE_NEEDS_APPROVAL.",
         "tags": [
           "enrollments"
         ],
@@ -26981,7 +26997,7 @@
       },
       "put": {
         "operationId": "putExtensions",
-        "summary": "Course staff: give one enrolled learner a later due date on an assignment or quiz (later than the course-wide date, in the future). The learner is notified; audited.",
+        "summary": "Course staff: give one enrolled learner a later due date on an assignment or quiz (later than the course-wide date, in the future; 409 EXTENSION_NO_DUE_DATE when it has none). The learner is notified; audited.",
         "tags": [
           "extensions"
         ],
@@ -27121,6 +27137,16 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with the current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -30345,6 +30371,114 @@
           },
           "409": {
             "description": "Conflict with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operator/organizations/{id}/subscription/cancel": {
+      "post": {
+        "operationId": "postOperatorOrganizationsIdSubscriptionCancel",
+        "summary": "Platform operator: end an organisation's Razorpay subscription now. The organisation becomes read-only until a plan is assigned or it is made active; a checkout never paid is just closed. 409 NO_SUBSCRIPTION or SUBSCRIPTION_NOT_PAID_ONLINE, 502 PAYMENT_PROVIDER_FAILED (nothing changed). Audited in both trails.",
+        "tags": [
+          "operator"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "SUPER_ADMIN"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "cancelled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "cancelled"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session was revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error",
             "content": {
               "application/json": {
                 "schema": {
@@ -38391,6 +38525,117 @@
         }
       }
     },
+    "/api/v1/privacy/grievance-officer/settings": {
+      "get": {
+        "operationId": "getPrivacyGrievanceOfficerSettings",
+        "summary": "Administrators: the grievance officer and response time of the caller's own organisation, for the form that edits them.",
+        "tags": [
+          "privacy"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "SUPER_ADMIN",
+          "TENANT_ADMIN"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "organisation": {
+                          "type": "string"
+                        },
+                        "officer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "address": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "email",
+                            "phone",
+                            "address"
+                          ]
+                        },
+                        "responseDays": {
+                          "type": "number",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "organisation",
+                        "officer",
+                        "responseDays"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session was revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/privacy/guardian-consent": {
       "get": {
         "operationId": "getPrivacyGuardianConsent",
@@ -39094,12 +39339,83 @@
                           "items": {
                             "nullable": true
                           }
+                        },
+                        "votes": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
+                        },
+                        "flags": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
                         }
                       },
                       "required": [
                         "threads",
-                        "posts"
+                        "posts",
+                        "votes",
+                        "flags"
                       ]
+                    },
+                    "lessonProgress": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "deadlineExtensions": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "uploads": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "passkeys": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "dataRequests": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "teaching": {
+                      "type": "object",
+                      "properties": {
+                        "courses": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
+                        },
+                        "announcements": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "courses",
+                        "announcements"
+                      ]
+                    },
+                    "guardianConsentRequests": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
                     },
                     "liveAttendance": {
                       "type": "array",
@@ -39135,6 +39451,13 @@
                     "courseGrades",
                     "notifications",
                     "forum",
+                    "lessonProgress",
+                    "deadlineExtensions",
+                    "uploads",
+                    "passkeys",
+                    "dataRequests",
+                    "teaching",
+                    "guardianConsentRequests",
                     "liveAttendance",
                     "learningActivity",
                     "guardianLinks",
@@ -41731,12 +42054,83 @@
                           "items": {
                             "nullable": true
                           }
+                        },
+                        "votes": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
+                        },
+                        "flags": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
                         }
                       },
                       "required": [
                         "threads",
-                        "posts"
+                        "posts",
+                        "votes",
+                        "flags"
                       ]
+                    },
+                    "lessonProgress": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "deadlineExtensions": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "uploads": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "passkeys": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "dataRequests": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "teaching": {
+                      "type": "object",
+                      "properties": {
+                        "courses": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
+                        },
+                        "announcements": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "courses",
+                        "announcements"
+                      ]
+                    },
+                    "guardianConsentRequests": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
                     },
                     "liveAttendance": {
                       "type": "array",
@@ -41772,6 +42166,13 @@
                     "courseGrades",
                     "notifications",
                     "forum",
+                    "lessonProgress",
+                    "deadlineExtensions",
+                    "uploads",
+                    "passkeys",
+                    "dataRequests",
+                    "teaching",
+                    "guardianConsentRequests",
                     "liveAttendance",
                     "learningActivity",
                     "guardianLinks",

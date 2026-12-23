@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Download, PackageOpen, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction, useApiData } from '@/hooks/useApiData';
@@ -44,6 +44,9 @@ const input =
 export const longDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'long' });
 export const fileSize = (n: number | null) =>
   n === null ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / (1024 * 1024)).toFixed(1)} MB`;
+
+/** How often a running export is checked. */
+const POLL_MS = 15_000;
 
 type DoneKind = 'export' | 'scheduledOperator' | 'scheduled' | 'cancelled';
 
@@ -109,6 +112,17 @@ export const OffboardingPanel: React.FC<{ operator?: boolean; tenantId?: string;
   const [done, setDone] = useState<DoneKind | null>(null);
   const s = state.data?.data;
   const preparing = s?.exports.some((e) => e.status === 'QUEUED' || e.status === 'RUNNING');
+
+  // Follows an export until it is done. Remembered over a failed poll, whose answer says nothing about the export.
+  const following = useRef(false);
+  if (s) following.current = !!preparing;
+  const poll = following.current;
+  const { reload } = state;
+  useEffect(() => {
+    if (!poll) return;
+    const timer = setInterval(() => void reload(), POLL_MS);
+    return () => clearInterval(timer);
+  }, [poll, reload]);
 
   const changed = async (kind: DoneKind) => {
     setDone(kind);

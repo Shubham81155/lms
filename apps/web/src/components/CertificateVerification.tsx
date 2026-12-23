@@ -14,6 +14,7 @@ interface CertificateVerificationProps {
 
 interface Verified {
   valid: boolean;
+  revoked?: boolean;
   certificateNumber: string;
   issuedAt: string;
   expiresAt: string | null;
@@ -118,7 +119,7 @@ export const CertificateVerification: React.FC<CertificateVerificationProps> = (
                 className={`flex items-center justify-center gap-1.5 text-xs font-semibold print:hidden ${data.valid ? 'text-success' : 'text-danger'}`}
               >
                 {data.valid ? <ShieldCheck className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-                <span>{data.valid ? t('work.cert.verified') : t('work.cert.expired')}</span>
+                <span>{data.valid ? t('work.cert.verified') : data.revoked ? t('work.verify.revokedMsg') : t('work.cert.expired')}</span>
               </div>
             </div>
           )}

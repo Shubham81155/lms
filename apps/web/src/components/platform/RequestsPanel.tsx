@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Clock, Globe, Mail, Phone, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { RichText, useT, type Translator } from '@/lib/i18n';
 import { useAction, useApiData } from '@/hooks/useApiData';
 import { Banner } from '@/components/admin/IdentityPanels';
-import { TrialDaysField, parseTrialDays } from '@/components/platform/TrialControls';
+import { TrialDaysField, trialDaysInput } from '@/components/platform/TrialControls';
 import {
   TIERS,
   holdMessage,
@@ -50,6 +50,11 @@ export const RequestsPanel: React.FC<{ onChanged?: () => void; onShowOrganisatio
   const [done, setDone] = useState<string | null>(null);
   const rows = list.data?.data ?? [];
   const paging = list.data?.pagination;
+  // Deciding the last request of the last page leaves that page empty: step back to one that exists.
+  const lastPage = paging ? Math.max(1, paging.totalPages) : null;
+  useEffect(() => {
+    if (lastPage !== null && page > lastPage) setPage(lastPage);
+  }, [page, lastPage]);
 
   return (
     <section className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl space-y-4" aria-labelledby="requests-h">
@@ -164,12 +169,12 @@ const RequestCard: React.FC<{
   const [tier, setTier] = useState<Tier>('STARTER');
   const [seats, setSeats] = useState('100');
   const [note, setNote] = useState('');
-  const [trialDays, setTrialDays] = useState('0');
+  const [trialDays, setTrialDays] = useState('');
   const [reason, setReason] = useState('');
 
   const seatsValue = seats.trim() === '' ? null : Number(seats);
   const seatsOk = seatsValue === null || (Number.isInteger(seatsValue) && seatsValue >= 1);
-  const trialDaysValue = parseTrialDays(trialDays);
+  const trialDaysValue = trialDaysInput(trialDays);
 
   const approve = () =>
     run(async () => {
@@ -178,7 +183,7 @@ const RequestCard: React.FC<{
         {
           tier,
           seatQuota: seatsValue,
-          trialDays: trialDaysValue ?? 0,
+          ...(typeof trialDaysValue === 'number' ? { trialDays: trialDaysValue } : {}),
           ...(note.trim() ? { note: note.trim() } : {}),
         }
       );

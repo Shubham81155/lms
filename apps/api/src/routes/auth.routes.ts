@@ -14,6 +14,7 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, hashPassword, verifyPassword 
 import { generateOneTimeToken, hashOneTimeToken } from '../lib/one-time-token';
 import { sendMail } from '../lib/mailer';
 import { verifySecondFactor } from '../lib/mfa';
+import { isSupportAccount, SUPPORT_USER_EMAIL } from '../lib/support-access';
 import { authenticateJWT, clearAuthCookie, optionalAuth, startSession } from '../middleware/auth';
 import { PASSWORDLESS_MESSAGE, setPasswordAndRevokeSessions } from '../lib/account-password';
 import { invalidateSessionCache, revokeSessions, TENANT_SUSPENDED_MESSAGE, tenantIsBlocked } from '../lib/session';
@@ -139,7 +140,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 
       const check = await verifyPassword(password, user?.passwordHash ?? null);
 
-      if (!user || !check.valid) {
+      if (!user || !check.valid || isSupportAccount(user.email)) {
         if (user) {
           const { failedLoginCount } = await prisma.user.update({
             where: { id: user.id },
@@ -393,7 +394,7 @@ async function sendResetLink(
   const tenantId = tenant.id;
   {
     const user = await prisma.user.findFirst({
-      where: { tenantId, email: email.toLowerCase(), status: 'ACTIVE' },
+      where: { tenantId, email: { equals: email.toLowerCase(), not: SUPPORT_USER_EMAIL }, status: 'ACTIVE' },
       select: { id: true, email: true, tenantId: true },
     });
 

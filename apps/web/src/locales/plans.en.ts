@@ -26,7 +26,7 @@ export const plansEn = {
   'plans.form.hint':
     'Seats, courses and storage are whole numbers up to 1,00,00,000 (blank: unlimited, except seats). Prices are rupees with up to two decimals, at least ₹1.',
   'plans.assign.done': '{org} is now on {plan}.',
-  'plans.assign.none': '{org} has no plan now.',
+  'plans.assign.none': '{org} has no plan now. Its features and seat limit stay as they are; change them under Organisations.',
   'plans.assign.title': 'Assign a plan to an organisation',
   'plans.assign.org': 'Organisation',
   'plans.assign.choose': 'Choose…',
@@ -35,6 +35,15 @@ export const plansEn = {
   'plans.assign.seats': 'Seats (optional)',
   'plans.assign.inUse': '{count} in use',
   'plans.assign.submit': 'Assign',
+  'plans.assign.removeAria': 'Remove the plan of {org}?',
+  'plans.assign.removeBody': '{org} will have no plan. An unpaid checkout it has open is closed.',
+  'plans.assign.removeButton': 'Remove plan',
+  'plans.cancel.open': 'Cancel subscription',
+  'plans.cancel.aria': 'Cancel the online subscription of {org}?',
+  'plans.cancel.body':
+    'Stops the online payments of {org} straight away. This cannot be undone: to pay online again, the organisation has to subscribe again. You can assign a plan here afterwards.',
+  'plans.cancel.keep': 'Keep it',
+  'plans.cancel.done': 'The online subscription of {org} is cancelled. You can assign a plan now.',
   'plans.assign.intro': 'For an agreement made outside online payment. It sets the plan, its limits and the seat count straight away.',
   'plans.title': 'Plans & pricing',
   'plans.intro':

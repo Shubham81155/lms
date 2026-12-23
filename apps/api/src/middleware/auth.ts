@@ -5,7 +5,7 @@ import { UserRole } from '@enterprise-lms/security';
 import { config } from '../config';
 import { loadSession, sessionIsValid, tenantIsBlocked, tenantIsReadOnly, PAYMENT_LAPSED, TENANT_SUSPENDED_MESSAGE } from '../lib/session';
 import { refuseTrialWrite } from '../lib/trial-guard';
-import { loadSupportSession, refuseSupportWrite } from '../lib/support-access';
+import { isSupportAccount, loadSupportSession, refuseSupportWrite } from '../lib/support-access';
 import { HttpError } from '../lib/http';
 import { cookieName } from '../lib/cookie-name';
 
@@ -76,6 +76,8 @@ export async function startSession(
   user: { id: string; role: string; email: string; tenantId: string },
   opts: { persistent?: boolean } = {}
 ): Promise<void> {
+  // Its only sessions are those of a support pass (generateSupportToken).
+  if (isSupportAccount(user.email)) throw new HttpError(403, 'This account cannot sign in');
   const state = await loadSession(user.id, user.tenantId, true);
   if (tenantIsBlocked(state?.tenantStatus)) throw HttpError.coded(403, 'TENANT_SUSPENDED', TENANT_SUSPENDED_MESSAGE);
   setAuthCookie(res, generateToken({ ...user, tokenVersion: state?.tokenVersion ?? 0 }), opts.persistent ?? true);
@@ -125,6 +127,8 @@ async function authenticate(req: Request): Promise<AuthUser | null | 'TENANT_SUS
   const token = extractToken(req);
   const claims = token ? verifyToken(token) : null;
   if (!claims) return null;
+  // A support account's token without a pass was issued by an ordinary sign-in, which it may not have.
+  if (isSupportAccount(claims.email) && !claims.sp) return null;
   const state = await loadSession(claims.id, claims.tenantId);
   if (!sessionIsValid(state, claims.tv)) return null;
   if (tenantIsBlocked(state.tenantStatus)) return 'TENANT_SUSPENDED';

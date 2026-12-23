@@ -11,6 +11,8 @@ import { config } from '../config';
 import { HttpError } from './http';
 import { newStorageKey, storage } from './storage';
 import { logger } from './logger';
+import { prisma } from './prisma';
+import { ACTIVE_ENROLLMENT, canSeeAllCourses, COURSE_STAFF_ROLES } from './access';
 
 // SCORM 1.2 and 2004 packages. A package is unpacked into storage file by file; its pages are then served
 // from SCORM_CONTENT_ORIGIN (routes/scorm-content.routes.ts), an origin of its own, under a signed
@@ -146,6 +148,38 @@ const openZip = (file: string) =>
     )
   );
 
+/** The package file an href (percent-encoded, as manifests write it) names, or null. */
+function findStartPage(files: Record<string, unknown>, href: string): string | null {
+  const names = [href];
+  try {
+    names.unshift(decodeURIComponent(href));
+  } catch {
+    // A stray "%" in a name that was never encoded.
+  }
+  for (const n of names) {
+    const p = safeEntryPath(path.posix.normalize(n));
+    if (p && Object.hasOwn(files, p)) return p;
+  }
+  return null;
+}
+
+/**
+ * The link, relative to the package root, that opens a stored launchPath: "<file>[?query][#fragment]". The file is
+ * stored by its own name; packages added earlier have it percent-encoded as in the manifest, and both work.
+ */
+export function launchUrl(launchPath: string, files: Record<string, unknown>): string {
+  // Percent sequences the manifest already wrote stay as they are.
+  const tail = (s: string) => encodeURI(s).replace(/%25/g, '%');
+  // A file name may itself contain "?" or "#", so try every place the name could end, the longest first.
+  const ends = [launchPath.length, ...[...launchPath.matchAll(/[?#]/g)].map((m) => m.index).reverse()];
+  for (const end of ends) {
+    const name = launchPath.slice(0, end);
+    const file = Object.hasOwn(files, name) ? name : findStartPage(files, name);
+    if (file) return file.split('/').map(encodeURIComponent).join('/') + tail(launchPath.slice(end));
+  }
+  return tail(launchPath);
+}
+
 /**
  * Unpacks a SCORM zip (a file on disk) into storage. Returns the file map, the launch path and the manifest
  * details; on any problem the files already stored are removed and a 400 explains why.
@@ -231,9 +265,10 @@ export async function unpackPackage(zipPath: string, tenantId: string) {
     if (manifestXml === null) throw new HttpError(400, 'This is not a SCORM package: it has no imsmanifest.xml');
     const manifest = parseManifest(manifestXml);
     const [hrefPath] = manifest.href.split(/[?#]/);
-    const launchFile = safeEntryPath(path.posix.normalize(manifestDir + decodeURIComponent(hrefPath)));
-    if (!launchFile || !files[launchFile]) throw new HttpError(400, `The start page ${manifest.href} is not in the package`);
-    const launchPath = manifestDir + manifest.href;
+    const launchFile = findStartPage(files, manifestDir + hrefPath);
+    if (!launchFile) throw new HttpError(400, `The start page ${manifest.href} is not in the package`);
+    // The file's own name, then the query or fragment as the manifest has it (launchUrl turns it into a link).
+    const launchPath = launchFile + manifest.href.slice(hrefPath.length);
     return { files, launchPath, version: manifest.version, title: manifest.title, fileCount: Object.keys(files).length, sizeBytes: total };
   } catch (e) {
     await removeStored(stored);
@@ -289,6 +324,36 @@ export function verifyLaunch(token: string): LaunchClaims | null {
   }
 }
 
+/**
+ * The courses whose lessons play a package: its own, and courses copied before a copy got packages of its own
+ * (their lessons still point at the original's). Nothing else can make a lesson point at another course's package.
+ */
+export async function coursesPlaying(pkg: { id: string; courseId: string }): Promise<string[]> {
+  const others = await prisma.module.findMany({
+    where: { courseId: { not: pkg.courseId }, lessons: { some: { scormPackageId: pkg.id } } },
+    select: { courseId: true },
+    distinct: ['courseId'],
+  });
+  return [pkg.courseId, ...others.map((m) => m.courseId)];
+}
+
+/** Whether a person may still play a package: the rule of requireContentAccess, for the content origin (no session there). */
+export async function mayPlay(user: { id: string; role: string }, courseIds: string[]): Promise<boolean> {
+  if (canSeeAllCourses(user.role)) return true;
+  const staffRole = (COURSE_STAFF_ROLES as readonly string[]).includes(user.role);
+  const found = await prisma.course.findFirst({
+    where: {
+      id: { in: courseIds },
+      OR: [
+        { status: 'PUBLISHED', enrollments: { some: { userId: user.id, status: { in: [...ACTIVE_ENROLLMENT] } } } },
+        ...(staffRole ? [{ instructors: { some: { userId: user.id } } }] : []),
+      ],
+    },
+    select: { id: true },
+  });
+  return !!found;
+}
+
 // ---------------------------------------------------------------------------
 // Run-time data
 // ---------------------------------------------------------------------------
@@ -326,5 +391,6 @@ export function summarise(
 }
 
 /** A package whose zip a virus scan found malware in is withdrawn: it is neither launched nor served. */
-export const isWithdrawn = (p: { sourceFile?: { scanStatus: string } | null }) => p.sourceFile?.scanStatus === 'INFECTED';
+export const isWithdrawn = (p: { withdrawnAt?: Date | null; sourceFile?: { scanStatus: string } | null }) =>
+  !!p.withdrawnAt || p.sourceFile?.scanStatus === 'INFECTED';
 export const WITHDRAWN_MESSAGE = 'This activity was withdrawn because a virus scan found malware in it.';

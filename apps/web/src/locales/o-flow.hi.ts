@@ -7,6 +7,7 @@ export const flowHi: Record<keyof typeof flowEn, string> = {
   'flow.reset.requestNew': 'नया लिंक मँगवाएँ',
   'flow.reset.titleInvited': 'स्वागत है। पासवर्ड चुनें',
   'flow.reset.title': 'नया पासवर्ड चुनें',
+  'flow.reset.passkeys': 'सुरक्षा के लिए, इससे आपके खाते की सभी पासकी भी हट जाएँगी। साइन इन करने के बाद आप उन्हें फिर से जोड़ सकते हैं।',
   'flow.reset.tooShort': 'पासवर्ड कम से कम {min} अक्षरों का होना चाहिए।',
   'flow.reset.mismatch': 'दोनों पासवर्ड एक जैसे नहीं हैं।',
   'flow.reset.generic': 'कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।',

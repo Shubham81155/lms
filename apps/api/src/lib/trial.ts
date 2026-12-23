@@ -1,3 +1,4 @@
+import { SUPPORT_USER_EMAIL } from './support-access';
 import { runWithTenant } from '@enterprise-lms/database';
 import { config } from '../config';
 import { basePrisma, prisma } from './prisma';
@@ -88,7 +89,13 @@ export async function mailAdmins(
   if (!mailDelivers()) return 0;
   const admins = await runWithTenant(tenant.id, () =>
     prisma.user.findMany({
-      where: { tenantId: tenant.id, role: { in: ['TENANT_ADMIN', 'SUPER_ADMIN'] }, status: { in: ['ACTIVE', 'INVITED'] }, erasedAt: null },
+      where: {
+        tenantId: tenant.id,
+        role: { in: ['TENANT_ADMIN', 'SUPER_ADMIN'] },
+        status: { in: ['ACTIVE', 'INVITED'] },
+        erasedAt: null,
+        email: { not: SUPPORT_USER_EMAIL },
+      },
       select: { email: true, firstName: true },
     })
   );
@@ -98,7 +105,7 @@ export async function mailAdmins(
       await sendMail({ to: a.email, subject, text: `Hello ${a.firstName},\n\n${body}\n\n${tenantUrl(tenant)}/admin` });
       sent++;
     } catch (err) {
-      logger.warn({ err, tenantId: tenant.id }, 'could not e-mail an administrator about the trial');
+      logger.warn({ err, tenantId: tenant.id }, 'could not e-mail an administrator about the trial or subscription');
     }
   }
   return sent;
@@ -182,11 +189,22 @@ export async function endTrial(id: string, actor: Actor, now = new Date()): Prom
   );
 }
 
+/**
+ * Gives an organisation the operator has just opened again a full BILLING_GRACE_DAYS to pay: without this the
+ * billing job would make it read-only on its next round, for a payment that failed long ago.
+ */
+export async function restartPaymentGrace(tenantId: string, now = new Date()): Promise<void> {
+  await runWithTenant(tenantId, () =>
+    prisma.subscription.updateMany({ where: { tenantId, status: 'PAST_DUE' }, data: { pastDueSince: now } })
+  );
+}
+
 /** Makes a trial organisation (running, ended, or suspended because its trial lapsed) an active, paid one. */
 export async function convertTrial(id: string, actor: Actor): Promise<void> {
   const t = await trialTenant(id, actor);
   const lapsed = t.status === 'SUSPENDED' && !!t.trialExpiredAt;
   if (t.status !== 'TRIAL' && !lapsed) throw new HttpError(409, 'This organisation has no trial to convert');
+  await restartPaymentGrace(id); // first, so the billing job cannot run between the two
   const done = await basePrisma.tenant.updateMany({
     where: { id, status: t.status, trialExpiredAt: t.trialExpiredAt },
     data: { status: 'ACTIVE', trialEndsAt: null, trialExpiredAt: null, trialRemindersSent: 0 },
@@ -295,17 +313,18 @@ export async function runTrialJob(now = new Date()): Promise<TrialJobResult> {
       if (done.count !== 1) continue;
       invalidateTenantSessions(t.id);
       result.suspended++;
+      const unpaid = (t.trialRemindersSent & PAYMENT_LAPSED) !== 0;
       await auditTrial(t.id, 'TENANT_SUSPENDED', {
         tenant: t.slug,
         before: 'TRIAL',
         after: 'SUSPENDED',
-        reason: 'TRIAL_LAPSED',
+        reason: unpaid ? 'PAYMENT_LAPSED' : 'TRIAL_LAPSED',
         trialExpiredAt: iso(t.trialExpiredAt),
       });
       await mailAdmins(
         t,
         `${t.name} has been suspended`,
-        `The trial of ${t.name} ended on ${formatDate(t.trialExpiredAt!)} and the organisation has now been suspended: nobody can sign in. Its data is kept. To continue, contact us.`
+        `${unpaid ? `The subscription of ${t.name} lapsed` : `The trial of ${t.name} ended`} on ${formatDate(t.trialExpiredAt!)} and the organisation has now been suspended: nobody can sign in. Its data is kept. To continue, contact us.`
       );
     } catch (err) {
       logger.error({ err, tenantId: t.id }, 'trial job failed for an organisation');

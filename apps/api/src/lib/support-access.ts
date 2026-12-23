@@ -6,6 +6,7 @@ import { basePrisma, prisma } from './prisma';
 import { invalidateSessionCache } from './session';
 import { logAuditEvent } from './audit';
 import { logger } from './logger';
+import { startPeriodicJob, stopPeriodicJobs } from './job-lock';
 
 // Consented support access. An organisation's administrator grants the platform operator a time-limited support
 // pass (READ_ONLY by default, or FULL). The operator enters through a one-time handoff link at the organisation's
@@ -25,6 +26,12 @@ export const HANDOFF_TTL_MS = 2 * 60 * 1000;
 
 /** The organisation's support account. `.invalid` never delivers mail, so no message reaches anyone through it. */
 export const SUPPORT_USER_EMAIL = 'platform-support@support.invalid';
+
+/** Whether an address is the support account's: no sign-in path may start an ordinary session for it. */
+export const isSupportAccount = (email: string): boolean => email.toLowerCase() === SUPPORT_USER_EMAIL;
+
+/** Shown when a support session tries to give its account a way to sign in of its own. */
+export const SUPPORT_NO_CREDENTIALS_MESSAGE = 'The support account cannot have a password, passkey or two-factor sign-in of its own.';
 
 /** Shown when a read-only support session tries to change something. */
 export const SUPPORT_READ_ONLY_MESSAGE = 'Support access is read-only: changes are not allowed.';
@@ -97,6 +104,16 @@ export function generateSupportToken(user: { id: string; tenantId: string; token
   );
 }
 
+const NO_CREDENTIALS = {
+  passwordHash: null,
+  mfaEnabled: false,
+  mfaSecret: null,
+  mfaRecoveryHashes: [],
+  idpSubjectId: null,
+  idpIssuer: null,
+  passkeys: { deleteMany: {} },
+} satisfies Prisma.UserUpdateInput;
+
 type UserClient = { user: Pick<Prisma.TransactionClient['user'], 'findFirst' | 'create' | 'update'> };
 
 /**
@@ -106,7 +123,18 @@ type UserClient = { user: Pick<Prisma.TransactionClient['user'], 'findFirst' | '
 export async function activateSupportAccount(client: UserClient, tenantId: string): Promise<{ id: string; tokenVersion: number }> {
   const existing = await client.user.findFirst({ where: { tenantId, email: SUPPORT_USER_EMAIL }, select: { id: true } });
   const select = { id: true, tokenVersion: true };
-  if (existing) return client.user.update({ where: { id: existing.id }, data: { status: 'ACTIVE', role: 'TENANT_ADMIN' }, select });
+  if (existing)
+    return client.user.update({
+      where: { id: existing.id },
+      data: {
+        status: 'ACTIVE',
+        role: 'TENANT_ADMIN',
+        idpProvider: 'SUPPORT',
+        // The handoff link is its only way in, whatever the account picked up before.
+        ...NO_CREDENTIALS,
+      },
+      select,
+    });
   return client.user.create({
     data: {
       tenantId,
@@ -122,11 +150,15 @@ export async function activateSupportAccount(client: UserClient, tenantId: strin
   });
 }
 
-/** Ends every support session in the organisation: the account is suspended and its tokens revoked. */
+/** Ends every support session in the organisation: the account is suspended, its tokens revoked and any credential removed. */
 export async function endSupportSessions(tenantId: string): Promise<string | null> {
   const user = await runWithTenant(tenantId, async () => {
     const u = await prisma.user.findFirst({ where: { tenantId, email: SUPPORT_USER_EMAIL }, select: { id: true } });
-    if (u) await prisma.user.update({ where: { id: u.id }, data: { status: 'SUSPENDED', tokenVersion: { increment: 1 } } });
+    if (u)
+      await prisma.user.update({
+        where: { id: u.id },
+        data: { status: 'SUSPENDED', tokenVersion: { increment: 1 }, ...NO_CREDENTIALS },
+      });
     return u;
   });
   if (user) invalidateSessionCache(user.id);
@@ -134,18 +166,47 @@ export async function endSupportSessions(tenantId: string): Promise<string | nul
 }
 
 /** Suspends the support account when no pass is in force any more (after one expired without being revoked). */
-export async function closeIdleSupportAccount(tenantId: string): Promise<void> {
-  const active = await runWithTenant(tenantId, () =>
-    prisma.supportPass.count({ where: { tenantId, revokedAt: null, expiresAt: { gt: new Date() } } })
-  );
-  if (active > 0) return;
-  const open = await runWithTenant(tenantId, () => prisma.user.count({ where: { tenantId, email: SUPPORT_USER_EMAIL, status: 'ACTIVE' } }));
-  if (open > 0) await endSupportSessions(tenantId);
+export async function closeIdleSupportAccount(tenantId: string): Promise<boolean> {
+  const idle = await runWithTenant(tenantId, async () => {
+    if ((await prisma.user.count({ where: { tenantId, email: SUPPORT_USER_EMAIL, status: 'ACTIVE' } })) === 0) return false;
+    return (await prisma.supportPass.count({ where: { tenantId, revokedAt: null, expiresAt: { gt: new Date() } } })) === 0;
+  });
+  if (idle) await endSupportSessions(tenantId);
+  return idle;
 }
+
+/**
+ * Closes the support accounts whose pass ran out. The session token expires together with the pass, so no later
+ * request of it would notice. Returns the organisations closed.
+ */
+export async function closeExpiredSupportAccounts(): Promise<number> {
+  const tenants = await basePrisma.tenant.findMany({ select: { id: true } });
+  let closed = 0;
+  for (const { id } of tenants) {
+    try {
+      if (await closeIdleSupportAccount(id)) closed++;
+    } catch (err) {
+      logger.error({ err, tenantId: id }, 'could not close the support account');
+    }
+  }
+  if (closed) logger.info({ closed }, 'support accounts closed after their pass expired');
+  return closed;
+}
+
+const SUPPORT_JOB = 'support-account-close';
+const SUPPORT_JOB_INTERVAL_SECONDS = 5 * 60;
+
+export const startSupportAccountJob = (): (() => void) => {
+  startPeriodicJob(SUPPORT_JOB, SUPPORT_JOB_INTERVAL_SECONDS, closeExpiredSupportAccounts);
+  return stopPeriodicJobs;
+};
 
 // --------------------------------------------------------------------------- the guard
 
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+
+/** Changes to one's own ways of signing in. Refused in every scope: they would outlive the pass. */
+const CREDENTIALS = [/^\/api\/v1\/auth\/(passkeys|mfa|change-password)(\/|$)/, /^\/api\/v1\/users\/me\/password\/?$/];
 
 const auditedWrites = new WeakSet<Request>();
 
@@ -162,6 +223,10 @@ export function refuseSupportWrite(req: Request, res: Response): boolean {
   if (!support || SAFE_METHODS.includes(req.method)) return false;
   const path = req.originalUrl.split('?')[0];
   if (ALLOWED.some((re) => re.test(path))) return false;
+  if (CREDENTIALS.some((re) => re.test(path)) || path.replace(/\/$/, '') === `/api/v1/users/${req.user?.id}/password`) {
+    res.status(403).json({ error: SUPPORT_NO_CREDENTIALS_MESSAGE, code: 'SUPPORT_NO_CREDENTIALS' });
+    return true;
+  }
   if (support.scope !== 'FULL') {
     res.status(403).json({ error: SUPPORT_READ_ONLY_MESSAGE, code: 'SUPPORT_READ_ONLY' });
     return true;

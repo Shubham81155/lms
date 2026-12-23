@@ -2,7 +2,7 @@ import { EnrollmentStatus } from '@enterprise-lms/database';
 import { prisma } from './prisma';
 import { progressFromLessons } from './lesson-progress';
 import { config } from '../config';
-import { issueCertificate } from './certificates';
+import { issueCertificate, revokeCertificates } from './certificates';
 import { notify } from './notify';
 import { VERBS, recordStatement } from './xapi';
 import { dispatchWebhook } from './webhooks';
@@ -10,7 +10,7 @@ import { dispatchWebhook } from './webhooks';
 /**
  * Records a course result: COMPLETED (with a certificate) or FAILED against the course's passing grade.
  * The notification, xAPI statement and webhooks go out only on the transition into COMPLETED, so recording
- * the same result again does not repeat them. Used by staff (PATCH /enrollments/:id/progress) and by
+ * the same result again (or twice at once) does not repeat them. A FAILED result revokes a certificate issued before. Used by staff (PATCH /enrollments/:id/progress) and by
  * automatic completion below.
  */
 export async function recordCourseResult(enrollmentId: string, finalGrade: number | null, progressPercent = 100) {
@@ -19,24 +19,30 @@ export async function recordCourseResult(enrollmentId: string, finalGrade: numbe
     include: { course: { select: { passingGradePercent: true } } },
   });
   const failed = finalGrade !== null && finalGrade < enrollment.course.passingGradePercent;
+  const data = {
+    progressPercent,
+    finalGrade,
+    status: failed ? EnrollmentStatus.FAILED : EnrollmentStatus.COMPLETED,
+    completedAt: enrollment.completedAt ?? new Date(),
+  };
+  // One of two simultaneous requests makes the transition; only that one sends the notices below.
+  const claimed = failed
+    ? { count: 0 }
+    : await prisma.enrollment.updateMany({ where: { id: enrollmentId, status: { not: EnrollmentStatus.COMPLETED } }, data });
   const updated = await prisma.enrollment.update({
     where: { id: enrollmentId },
-    data: {
-      progressPercent,
-      finalGrade,
-      status: failed ? EnrollmentStatus.FAILED : EnrollmentStatus.COMPLETED,
-      completedAt: enrollment.completedAt ?? new Date(),
-    },
+    data,
     include: { course: { select: { id: true, code: true, title: true } } },
   });
 
   let certificate = null;
+  if (failed) await revokeCertificates([enrollmentId]);
   if (updated.status === EnrollmentStatus.COMPLETED) {
     const tenantId = updated.tenantId;
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { slug: true } });
     certificate = await issueCertificate(updated.id, tenant?.slug ?? tenantId);
 
-    if (enrollment.status !== EnrollmentStatus.COMPLETED) {
+    if (claimed.count === 1) {
       const learner = await prisma.user.findFirst({
         where: { id: updated.userId },
         select: { id: true, email: true, firstName: true, lastName: true },
@@ -126,6 +132,56 @@ export async function autoComplete(courseId: string, userId: string): Promise<Co
   if (finalGrade !== null && finalGrade < course.passingGradePercent) return 'BELOW_PASS_MARK';
   await recordCourseResult(enrollment.id, finalGrade);
   return 'COMPLETED';
+}
+
+/**
+ * Brings enrollments in line with course grades that were just approved: writes finalGrade; completes learners who
+ * pass and have finished every lesson, and those recorded as failed before whose corrected grade now passes; and
+ * turns a completed enrollment whose corrected grade is below the pass mark into FAILED, revoking its certificate.
+ * A learner still under way who is below the pass mark is left to staff. Returns how many are COMPLETED and how
+ * many completions were withdrawn.
+ */
+export async function applyApprovedGrades(
+  courseId: string,
+  grades: { userId: string; curvedPercent: number }[]
+): Promise<{ completed: number; withdrawn: number }> {
+  const byGrade = new Map<number, string[]>();
+  for (const g of grades) byGrade.set(g.curvedPercent, [...(byGrade.get(g.curvedPercent) ?? []), g.userId]);
+  for (const [finalGrade, userIds] of byGrade)
+    await prisma.enrollment.updateMany({ where: { courseId, userId: { in: userIds } }, data: { finalGrade } });
+
+  const gradeOf = new Map(grades.map((g) => [g.userId, g.curvedPercent]));
+  const [course, enrollments, totalLessons, finished] = await Promise.all([
+    prisma.course.findUniqueOrThrow({ where: { id: courseId }, select: { passingGradePercent: true } }),
+    prisma.enrollment.findMany({
+      where: { courseId, userId: { in: [...gradeOf.keys()] }, status: { not: EnrollmentStatus.DROPPED } },
+      select: { id: true, userId: true, status: true },
+    }),
+    prisma.lesson.count({ where: { module: { courseId } } }),
+    prisma.lessonProgress.groupBy({ by: ['userId'], where: { courseId, lesson: { module: { courseId } } }, _count: { _all: true } }),
+  ]);
+  const lessonsDone = new Map(finished.map((f) => [f.userId, f._count._all]));
+
+  let completed = 0;
+  const withdrawn: string[] = [];
+  for (const e of enrollments) {
+    const grade = gradeOf.get(e.userId)!;
+    if (grade < course.passingGradePercent) {
+      if (e.status === EnrollmentStatus.COMPLETED) withdrawn.push(e.id);
+      continue;
+    }
+    if (e.status !== EnrollmentStatus.COMPLETED) {
+      const allLessons = totalLessons > 0 && (lessonsDone.get(e.userId) ?? 0) >= totalLessons;
+      if (e.status !== EnrollmentStatus.FAILED && !allLessons) continue;
+      await recordCourseResult(e.id, grade);
+    }
+    completed++;
+  }
+  if (withdrawn.length > 0) {
+    await prisma.enrollment.updateMany({ where: { id: { in: withdrawn } }, data: { status: EnrollmentStatus.FAILED } });
+    await revokeCertificates(withdrawn);
+  }
+  return { completed, withdrawn: withdrawn.length };
 }
 
 /**

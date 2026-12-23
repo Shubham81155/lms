@@ -19,6 +19,8 @@ import {
   readSamlFlow,
   responseSucceeded,
   safeEqual,
+  claimAssertion,
+  signedAssertionFacts,
   samlFor,
   signSamlFlow,
   subjectFromProfile,
@@ -110,13 +112,16 @@ router.post('/acs', async (req: Request, res: Response) => {
       const { profile } = await saml.validatePostResponseAsync({ SAMLResponse: samlResponse });
       if (!profile) return fail('no profile in response');
       // Must answer the request this browser started: refuses IdP-initiated, replayed and swapped responses.
-      const answered = (profile as unknown as { inResponseTo?: string }).inResponseTo;
-      if (!answered || !safeEqual(answered, flow.requestId)) return fail('response does not answer this request');
+      const signed = signedAssertionFacts(profile);
+      if (!signed?.answers.some((a) => safeEqual(a, flow.requestId))) return fail('response does not answer this request');
       if (profile.issuer !== conn.idpIssuer) return fail('unexpected issuer');
+
+      if (!(await claimAssertion(flow.tenantId, conn.idpIssuer, signed))) return fail('assertion was already used');
 
       const result = await resolveSsoUser({
         tenantId: flow.tenantId,
         provider: 'SAML',
+        issuer: conn.idpIssuer,
         subject: subjectFromProfile(profile, conn.idpIssuer),
         email: emailFromProfile(profile, conn.emailAttribute),
         emailTrusted: true,

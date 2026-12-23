@@ -15,6 +15,7 @@ import { startDsarJob } from './lib/data-requests';
 import { startBreachJob } from './lib/breaches';
 import { startRetentionJob } from './lib/retention';
 import { startBillingJob } from './lib/billing';
+import { startSupportAccountJob } from './lib/support-access';
 
 /**
  * Starts all background jobs and returns a single stop function that clears all worker timers.
@@ -33,6 +34,7 @@ export function startAllWorkers(): () => void {
     startBreachJob(),
     startRetentionJob(),
     startBillingJob(),
+    startSupportAccountJob(),
   ];
 
   return () => {

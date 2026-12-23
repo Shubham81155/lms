@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Archive, BookOpen, FileCheck, Search, Star, Trash2, Users, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction, useApiData } from '@/hooks/useApiData';
+import { useClampPage } from './useClampPage';
 import { Banner } from '@/components/admin/IdentityPanels';
 import { useT } from '@/lib/i18n';
 import { CellLabel, stackTable as st } from './stackTable';
@@ -78,6 +79,7 @@ export const AdminCourseTable: React.FC<{ onOpenGradebook: (courseId: string) =>
   const rows = list.data?.data ?? [];
   const total = list.data?.pagination.total ?? 0;
   const pages = list.data?.pagination.totalPages ?? 1;
+  useClampPage(page, list.data?.pagination.totalPages, setPage);
 
   const archive = (c: CourseRow) =>
     run(async () => {
@@ -322,8 +324,8 @@ const TeachersDialog: React.FC<{ course: CourseRow; onClose: () => void; onSaved
   onSaved,
 }) => {
   const t = useT();
-  const instructors = useApiData<{ data: Person[] }>('/api/v1/users', { role: 'INSTRUCTOR', limit: 100 });
-  const assistants = useApiData<{ data: Person[] }>('/api/v1/users', { role: 'TEACHING_ASSISTANT', limit: 100 });
+  const instructors = useApiData<{ data: Person[] }>('/api/v1/users', { role: 'INSTRUCTOR' }, { allPages: true });
+  const assistants = useApiData<{ data: Person[] }>('/api/v1/users', { role: 'TEACHING_ASSISTANT' }, { allPages: true });
   const { busy, error, run } = useAction();
   const [team, setTeam] = useState<{ id: string; name: string; role: string; isPrimary: boolean }[]>(() =>
     (course.instructors ?? []).map((t) => ({
@@ -452,10 +454,10 @@ const TeachersDialog: React.FC<{ course: CourseRow; onClose: () => void; onSaved
             aria-label={t('people.teachers.addLabel')}
             value={adding}
             onChange={(e) => setAdding(e.target.value)}
-            disabled={instructors.isLoading}
+            disabled={instructors.isLoading || assistants.isLoading}
           >
             <option value="">
-              {instructors.isLoading
+              {instructors.isLoading || assistants.isLoading
                 ? t('people.teachers.loadingPeople')
                 : candidates.length
                   ? t('people.teachers.addPrompt')
@@ -474,6 +476,7 @@ const TeachersDialog: React.FC<{ course: CourseRow; onClose: () => void; onSaved
         </div>
         <p className="text-[11px] text-ink-subtle">{t('people.teachers.missing')}</p>
 
+        {(instructors.error || assistants.error) && <Banner kind="error">{instructors.error || assistants.error}</Banner>}
         {(problem || error) && <Banner kind="error">{error || problem}</Banner>}
 
         <div className="flex justify-end gap-2">

@@ -169,6 +169,7 @@ export const workHi: Record<keyof typeof workEn, string> = {
   'work.verify.failed': 'प्रमाणपत्र की जाँच अभी नहीं हो सकी। कृपया दोबारा कोशिश करें।',
   'work.verify.valid': 'यह प्रमाणपत्र मान्य है।',
   'work.verify.expiredMsg': 'यह प्रमाणपत्र समाप्त हो चुका है।',
+  'work.verify.revokedMsg': 'यह प्रमाणपत्र रद्द कर दिया गया है: जिस परिणाम के लिए यह दिया गया था, वह अब मान्य नहीं है।',
   'work.verify.issuedTo': 'जिन्हें जारी किया गया',
   'work.verify.course': 'पाठ्यक्रम',
   'work.verify.institution': 'संस्था',

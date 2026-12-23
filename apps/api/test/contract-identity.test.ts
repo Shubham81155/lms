@@ -143,6 +143,7 @@ async function seed(jwksUrl: string) {
       title: 'Live',
       scheduledAt: new Date(),
       roomName: 'lms_t-h_ls-1',
+      status: 'LIVE',
     },
   });
   await admin.ltiDeployment.create({
@@ -611,6 +612,7 @@ describe('signed provider callbacks', () => {
   };
 
   it('POST /integrations/livekit', async () => {
+    await admin.enrollment.create({ data: { tenantId: 't-h', courseId: 'c1', userId: 's1' } });
     const joined = await hook({
       event: 'participant_joined',
       room: { name: 'lms_t-h_ls-1' },

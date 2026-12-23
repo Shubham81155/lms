@@ -57,6 +57,7 @@ export const en = {
   'common.backToHome': 'Back to home',
   'common.signIn': 'Sign in',
   'common.signOut': 'Sign out',
+  'common.signOutFailed': 'You are still signed in: the server could not be reached. Check your connection and sign out again.',
   'common.registerOrganisation': 'Register your organisation',
   'common.emailPlaceholder': 'e.g. name@university.edu',
 

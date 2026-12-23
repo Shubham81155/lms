@@ -1,7 +1,7 @@
 import { Router, Request } from 'express';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import { QuestionType, type Prisma } from '@enterprise-lms/database';
+import { QuestionType, Prisma } from '@enterprise-lms/database';
 import { prisma } from '../lib/prisma';
 import { logAuditEvent } from '../lib/audit';
 import { authenticateJWT, tenantIdOf } from '../middleware/auth';
@@ -158,7 +158,7 @@ router.patch(
       where: { id: item.id },
       data: {
         ...rest,
-        ...(optionsJson !== undefined ? { optionsJson: withOptionIds(optionsJson) ?? undefined } : {}),
+        ...(optionsJson !== undefined ? { optionsJson: withOptionIds(optionsJson) ?? Prisma.DbNull } : {}),
         ...(tags ? { tags: dedupe(tags) } : {}),
       },
     });

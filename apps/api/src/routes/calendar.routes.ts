@@ -63,7 +63,8 @@ async function visibleCourseIds(req: Request): Promise<string[] | 'ALL'> {
   if (canSeeAllCourses(user.role)) return 'ALL';
   const [enrolled, taught] = await Promise.all([
     prisma.enrollment.findMany({
-      where: { userId: user.id, status: { in: ['ENROLLED', 'IN_PROGRESS', 'COMPLETED'] } },
+      // As with the course itself: a draft or archived course is not shown to its learners.
+      where: { userId: user.id, status: { in: ['ENROLLED', 'IN_PROGRESS', 'COMPLETED'] }, course: { status: 'PUBLISHED' } },
       select: { courseId: true },
     }),
     prisma.courseInstructor.findMany({ where: { userId: user.id }, select: { courseId: true } }),
@@ -71,10 +72,16 @@ async function visibleCourseIds(req: Request): Promise<string[] | 'ALL'> {
   return [...new Set([...enrolled, ...taught].map((c) => c.courseId))];
 }
 
-async function queryEvents(req: Request) {
-  const { from, to, courseId } = parseQuery(req, rangeQuery);
+/** At most this many entries are returned: the soonest ones of the range. */
+const MAX_EVENTS = 500;
+/** Without a start date the calendar file begins this long ago, so that the limit keeps what is still to come. */
+const EXPORT_PAST_MS = 30 * 86_400_000;
+
+async function queryEvents(req: Request, defaultFrom?: (to?: Date) => Date) {
+  const { from: asked, to, courseId } = parseQuery(req, rangeQuery);
+  const from = asked ?? defaultFrom?.(to);
   const visible = await visibleCourseIds(req);
-  if (courseId && visible !== 'ALL' && !visible.includes(courseId)) return [];
+  if (courseId && visible !== 'ALL' && !visible.includes(courseId)) return { events: [], truncated: false };
   const scope = courseId ? { courseId } : visible === 'ALL' ? {} : { OR: [{ courseId: null }, { courseId: { in: visible } }] };
   const tenantId = tenantIdOf(req);
   const [events, due] = await Promise.all([
@@ -85,14 +92,16 @@ async function queryEvents(req: Request) {
         ...(from ? { endsAt: { gte: from } } : {}),
         ...(to ? { startsAt: { lte: to } } : {}),
       },
-      orderBy: { startsAt: 'asc' },
-      take: 500,
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: MAX_EVENTS + 1,
     }),
     dueDates(req.user!.id, tenantId, courseId ? [courseId] : visible, from, to),
   ]);
-  return [...events.map((e) => ({ ...e, source: 'EVENT' as const, itemId: null, extended: false, completed: false })), ...due]
-    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
-    .slice(0, 500);
+  const all = [
+    ...events.map((e) => ({ ...e, source: 'EVENT' as const, itemId: null, extended: false, completed: false })),
+    ...due.entries,
+  ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  return { events: all.slice(0, MAX_EVENTS), truncated: due.truncated || all.length > MAX_EVENTS };
 }
 
 /**
@@ -101,7 +110,7 @@ async function queryEvents(req: Request) {
  * quiz or assignment, not the entry. `completed` is the caller's own state (submitted, or attempts used).
  */
 async function dueDates(userId: string, tenantId: string, courseIds: string[] | 'ALL', from?: Date, to?: Date) {
-  if (courseIds !== 'ALL' && courseIds.length === 0) return [];
+  if (courseIds !== 'ALL' && courseIds.length === 0) return { entries: [], truncated: false };
   const course = courseIds === 'ALL' ? {} : { courseId: { in: courseIds } };
   const inRange = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
   const dated = (field: 'dueAt' | 'dueDate') => [
@@ -122,7 +131,8 @@ async function dueDates(userId: string, tenantId: string, courseIds: string[] | 
         extensions: { where: { userId }, select: { dueAt: true } },
         submissions: { where: { userId, submittedAt: { not: null } }, select: { id: true } },
       },
-      take: 500,
+      orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
+      take: MAX_EVENTS + 1,
     }),
     prisma.assignment.findMany({
       where: { tenantId, ...course, OR: dated('dueDate') },
@@ -136,7 +146,8 @@ async function dueDates(userId: string, tenantId: string, courseIds: string[] | 
         extensions: { where: { userId }, select: { dueAt: true } },
         submissions: { where: { userId }, select: { id: true } },
       },
-      take: 500,
+      orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+      take: MAX_EVENTS + 1,
     }),
   ]);
   const entry = (
@@ -165,17 +176,19 @@ async function dueDates(userId: string, tenantId: string, courseIds: string[] | 
       completed,
     };
   };
-  return [
+  const entries = [
     ...quizzes.map((q) => entry('QUIZ', q, q.dueAt, q.submissions.length >= q.maxAttempts)),
     ...assignments.map((a) => entry('ASSIGNMENT', a, a.dueDate, a.submissions.length > 0)),
   ].filter((e): e is NonNullable<typeof e> => e !== null);
+  return { entries, truncated: quizzes.length > MAX_EVENTS || assignments.length > MAX_EVENTS };
 }
 
 /** GET /api/v1/calendar/events?from&to&courseId */
 router.get(
   '/events',
   route('Failed to load calendar', async (req, res) => {
-    const events = await queryEvents(req);
+    const { events, truncated } = await queryEvents(req);
+    if (truncated) res.setHeader('X-Export-Truncated', 'true');
     const now = Date.now();
     const next = events.find((e) => e.category !== 'LECTURE' && !e.completed && e.startsAt.getTime() >= now) ?? null;
     return res.json({ data: events, nextDeadline: next });
@@ -188,19 +201,34 @@ const icsDate = (d: Date) =>
     .toISOString()
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}/, '');
-/** RFC 5545 line folding at 75 octets. */
-const fold = (line: string) => {
-  if (line.length <= 75) return line;
-  const parts = [line.slice(0, 75)];
-  for (let i = 75; i < line.length; i += 74) parts.push(` ${line.slice(i, i + 74)}`);
-  return parts.join('\r\n');
+/** RFC 5545 line folding: at most 75 octets a line (the space that starts a continuation included), characters kept whole. */
+export const fold = (line: string) => {
+  let out = '';
+  let bytes = 0;
+  for (const ch of line) {
+    const size = Buffer.byteLength(ch);
+    if (bytes + size > 75) {
+      out += '\r\n ';
+      bytes = 1;
+    }
+    out += ch;
+    bytes += size;
+  }
+  return out;
 };
 
-/** GET /api/v1/calendar/export.ics: iCalendar feed of the same events (Google/Outlook/Apple). */
+/**
+ * GET /api/v1/calendar/export.ics: iCalendar feed of the same events (Google/Outlook/Apple), from 30 days ago unless
+ * `from` is given. With more than 500 the soonest are kept and X-Export-Truncated: true is sent.
+ */
 router.get(
   '/export.ics',
   route('Failed to export calendar', async (req, res) => {
-    const events = await queryEvents(req);
+    const { events, truncated } = await queryEvents(
+      req,
+      (to) => new Date(Math.min(Date.now(), to?.getTime() ?? Infinity) - EXPORT_PAST_MS)
+    );
+    if (truncated) res.setHeader('X-Export-Truncated', 'true');
     const stamp = icsDate(new Date());
     const lines = [
       'BEGIN:VCALENDAR',

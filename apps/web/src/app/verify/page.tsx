@@ -8,6 +8,8 @@ import { useT } from '@/lib/i18n';
 
 interface Verified {
   valid: boolean;
+  /** The result it certified was withdrawn. */
+  revoked?: boolean;
   certificateNumber: string;
   issuedAt: string;
   expiresAt: string | null;
@@ -116,10 +118,10 @@ function Verify() {
       {result && (
         <div
           role="status"
-          className={`space-y-2 rounded-2xl border p-4 text-xs ${result.valid ? 'border-success/40 bg-success/10' : 'border-accent/40 bg-accent/10'}`}
+          className={`space-y-2 rounded-2xl border p-4 text-xs ${result.valid ? 'border-success/40 bg-success/10' : result.revoked ? 'border-danger/40 bg-danger/10' : 'border-accent/40 bg-accent/10'}`}
         >
-          <p className={`text-sm font-bold ${result.valid ? 'text-success' : 'text-accent'}`}>
-            {result.valid ? t('work.verify.valid') : t('work.verify.expiredMsg')}
+          <p className={`text-sm font-bold ${result.valid ? 'text-success' : result.revoked ? 'text-danger' : 'text-accent'}`}>
+            {t(result.valid ? 'work.verify.valid' : result.revoked ? 'work.verify.revokedMsg' : 'work.verify.expiredMsg')}
           </p>
           <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-ink">
             <dt className="text-ink-muted">{t('work.verify.issuedTo')}</dt>
@@ -134,7 +136,9 @@ function Verify() {
             <dd>{day(result.issuedAt)}</dd>
             {result.expiresAt && (
               <>
-                <dt className="text-ink-muted">{result.valid ? t('work.verify.expires') : t('work.verify.expiredLabel')}</dt>
+                <dt className="text-ink-muted">
+                  {new Date(result.expiresAt) > new Date() ? t('work.verify.expires') : t('work.verify.expiredLabel')}
+                </dt>
                 <dd>{day(result.expiresAt)}</dd>
               </>
             )}

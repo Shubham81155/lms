@@ -42,6 +42,9 @@ export const SsoPanel: React.FC<{ available: boolean }> = ({ available }) => {
     }
   }, [conn]);
 
+  // A saved secret only belongs to the provider it was saved for, so another issuer needs its own.
+  const issuerChanged = !!conn && issuer.trim() !== conn.issuer;
+
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     setSaved(false);
@@ -117,8 +120,8 @@ export const SsoPanel: React.FC<{ available: boolean }> = ({ available }) => {
           <Input
             type="password"
             autoComplete="new-password"
-            required={!conn}
-            placeholder={conn?.hasSecret ? t('ident.sso.secretKeep') : ''}
+            required={!conn || issuerChanged}
+            placeholder={issuerChanged ? t('ident.sso.secretAgain') : conn?.hasSecret ? t('ident.sso.secretKeep') : ''}
             value={clientSecret}
             onChange={(e) => setClientSecret(e.target.value)}
             disabled={!available}

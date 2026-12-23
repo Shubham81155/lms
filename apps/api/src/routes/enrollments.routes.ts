@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { removeFromLiveClasses } from '../lib/livekit';
 import { personalDue } from '../lib/deadlines';
 import { logAuditEvent } from '../lib/audit';
 import { authenticateJWT, tenantIdOf } from '../middleware/auth';
@@ -9,6 +10,7 @@ import { HttpError, route } from '../lib/http';
 import { idSchema, pageMeta, paginationShape, parseBody, parseQuery } from '../lib/validate';
 import { COURSE_STAFF_ROLES, isAdminRole, canSeeAllCourses } from '../lib/access';
 import { recordCourseResult } from '../lib/completion';
+import { revokeCertificates } from '../lib/certificates';
 import { LEARNER_MAX_PROGRESS, progressFromLessons } from '../lib/lesson-progress';
 
 const router = Router();
@@ -69,7 +71,13 @@ router.get(
     const userId = req.user!.id;
     const tenantId = tenantIdOf(req);
     const enrollments = await prisma.enrollment.findMany({
-      where: { tenantId, userId, status: { not: EnrollmentStatus.DROPPED } },
+      where: {
+        tenantId,
+        userId,
+        status: { not: EnrollmentStatus.DROPPED },
+        // A draft is not open to its learners yet; a result already recorded in it stays visible.
+        OR: [{ course: { status: { not: 'DRAFT' } } }, { status: { in: [EnrollmentStatus.COMPLETED, EnrollmentStatus.FAILED] } }],
+      },
       orderBy: { enrolledAt: 'desc' },
       select: {
         status: true,
@@ -167,7 +175,8 @@ router.get(
  * GET /api/v1/enrollments/todo
  * The caller's own upcoming work from the courses they are actively enrolled in (published
  * courses only): assignments not yet submitted or still ungraded, and quizzes with attempts left
- * (or an attempt in progress). Dated assignments come first, soonest due first.
+ * (or an attempt in progress). Soonest due first, undated work after that, and work already handed in
+ * (waiting for a grade) last, so it never pushes something still to do off the list.
  */
 router.get(
   '/todo',
@@ -224,7 +233,7 @@ router.get(
       title: a.title,
       course: courses.get(a.courseId)!,
       dueAt: personalDue(a.dueDate, extended.get(a.id) ?? null),
-      extended: extended.has(a.id),
+      extended: !!a.dueDate && extended.has(a.id),
       overdue: (() => {
         const due = personalDue(a.dueDate, extended.get(a.id) ?? null);
         return !!due && due.getTime() < now && a.submissions.length === 0;
@@ -238,7 +247,7 @@ router.get(
         title: q.title,
         course: courses.get(q.courseId)!,
         dueAt: personalDue(q.dueAt, extended.get(q.id) ?? null),
-        extended: extended.has(q.id),
+        extended: !!q.dueAt && extended.has(q.id),
         /** Set while the quiz has not opened yet. */
         opensAt: q.availableFrom && q.availableFrom.getTime() > now ? q.availableFrom : null,
         timeLimitMins: q.timeLimitMins,
@@ -251,7 +260,8 @@ router.get(
 
     const byDue = (a: { dueAt: Date | null; title: string }, b: { dueAt: Date | null; title: string }) =>
       (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity) || a.title.localeCompare(b.title);
-    return res.json({ data: [...work.sort(byDue), ...tests.sort(byDue)].slice(0, 20) });
+    const handedIn = (i: (typeof work)[number] | (typeof tests)[number]) => (i.type === 'ASSIGNMENT' && i.submitted ? 1 : 0);
+    return res.json({ data: [...work, ...tests].sort((a, b) => handedIn(a) - handedIn(b) || byDue(a, b)).slice(0, 20) });
   })
 );
 
@@ -322,7 +332,7 @@ const listEnrollments = route('Failed to retrieve enrollments', async (req: Requ
   if (courseId) where.courseId = courseId;
   if (status) where.status = status;
 
-  const [total, enrollments] = await Promise.all([
+  const [total, rows] = await Promise.all([
     prisma.enrollment.count({ where }),
     prisma.enrollment.findMany({
       where,
@@ -332,13 +342,20 @@ const listEnrollments = route('Failed to retrieve enrollments', async (req: Requ
       include: {
         course: { select: courseSummary },
         certificate: {
-          select: { id: true, certificateNumber: true, issuedAt: true, pdfUrl: true, verificationQr: true },
+          select: { id: true, certificateNumber: true, issuedAt: true, pdfUrl: true, verificationQr: true, revokedAt: true },
         },
         // A roster needs to say who each row is; a learner's own list does not.
         ...(rosterMode ? { user: { select: { id: true, firstName: true, lastName: true, email: true } } } : {}),
       },
     }),
   ]);
+
+  // A revoked certificate is no longer the learner's to show.
+  const enrollments = rows.map(({ certificate: c, ...e }) => {
+    if (!c || c.revokedAt) return { ...e, certificate: null };
+    const { revokedAt: _revokedAt, ...certificate } = c;
+    return { ...e, certificate };
+  });
 
   if (rosterMode) return res.status(200).json({ data: enrollments, pagination: pageMeta(page, limit, total) });
   const lessons = await lessonsToContinue(
@@ -397,13 +414,7 @@ router.post(
     const tenantId = tenantIdOf(req);
     const user = req.user!;
     const { courseId, userId, email } = parseBody(req, enrollSchema);
-    let targetId = userId ?? user.id;
-    if (email) {
-      const byEmail = await prisma.user.findFirst({ where: { tenantId, email }, select: { id: true } });
-      if (!byEmail) throw new HttpError(404, 'No one in your organisation has that email address');
-      targetId = byEmail.id;
-    }
-    const selfEnroll = targetId === user.id;
+    const selfEnroll = email ? email === user.email.toLowerCase() : (userId ?? user.id) === user.id;
 
     const course = await prisma.course.findFirst({
       where: { id: courseId, tenantId },
@@ -440,6 +451,14 @@ router.post(
     } else if (!staff || user.role === 'TEACHING_ASSISTANT') {
       // Only administrators and the assigned instructor may enroll other people.
       throw new HttpError(403, 'Forbidden: only the course instructor or an administrator can enroll other users');
+    }
+
+    // Looked up only now: an answer that depends on it would tell anyone whether an address has an account.
+    let targetId = userId ?? user.id;
+    if (email && !selfEnroll) {
+      const byEmail = await prisma.user.findFirst({ where: { tenantId, email }, select: { id: true } });
+      if (!byEmail) throw new HttpError(404, 'No one in your organisation has that email address');
+      targetId = byEmail.id;
     }
 
     const target = await prisma.user.findFirst({
@@ -532,6 +551,7 @@ router.delete(
     }
 
     const updated = await prisma.enrollment.update({ where: { id: enrollment.id }, data: { status: EnrollmentStatus.DROPPED } });
+    await removeFromLiveClasses(enrollment.courseId, enrollment.userId);
     await logAuditEvent({
       tenantId,
       userId: user.id,
@@ -549,8 +569,10 @@ router.delete(
 /**
  * PATCH /api/v1/enrollments/:id/progress
  *  - the learner: may report their own progress, never backwards and never to 100%
- *  - the course's staff / admins: may set progress and the final grade; reaching 100% completes
- *    (or fails, against the course's passing grade) the enrollment and issues the certificate
+ *  - the course's instructor / admins (not assistants): may set progress and the final grade; reaching 100%
+ *    completes (or fails, against the course's passing grade) the enrollment and issues the certificate.
+ *    In a course with a gradebook the grade is never typed in here: it is the approved course grade, and
+ *    completing without one is refused (409 GRADE_NEEDS_APPROVAL)
  */
 router.patch(
   '/:id/progress',
@@ -581,6 +603,27 @@ router.patch(
       throw new HttpError(409, 'This enrollment was dropped and cannot be updated');
     }
 
+    if (staff && user.role === 'TEACHING_ASSISTANT') {
+      throw new HttpError(403, 'Forbidden: only the course instructor or an administrator can record progress and results');
+    }
+    let grade = finalGrade ?? enrollment.finalGrade;
+    if (staff && (finalGrade !== undefined || progressPercent >= 100)) {
+      const { courseId, userId } = enrollment;
+      if ((await prisma.gradeCategory.count({ where: { courseId } })) > 0) {
+        const approved =
+          finalGrade === undefined
+            ? await prisma.courseGrade.findFirst({ where: { courseId, userId, status: 'APPROVED' }, select: { curvedPercent: true } })
+            : null;
+        if (!approved)
+          throw HttpError.coded(
+            409,
+            'GRADE_NEEDS_APPROVAL',
+            'This course uses a gradebook: the final grade comes from there, once an administrator has approved it'
+          );
+        grade = approved.curvedPercent;
+      }
+    }
+
     if (!staff) {
       if (finalGrade !== undefined) throw new HttpError(403, 'Forbidden: only course staff can record a final grade');
       if (progressPercent > LEARNER_MAX_PROGRESS) {
@@ -591,7 +634,6 @@ router.patch(
       }
     }
 
-    const grade = finalGrade ?? enrollment.finalGrade;
     let status: EnrollmentStatus = enrollment.status;
     let updated;
     let certificate = null;
@@ -612,6 +654,7 @@ router.patch(
         data: { progressPercent, finalGrade: grade, status, completedAt },
         include: { course: { select: { id: true, code: true, title: true } } },
       });
+      if (enrollment.status === EnrollmentStatus.COMPLETED) await revokeCertificates([id]);
     }
 
     await logAuditEvent({
@@ -632,7 +675,9 @@ router.patch(
       },
     });
 
-    return res.status(200).json({ data: { ...updated, certificate } });
+    if (!certificate) return res.status(200).json({ data: { ...updated, certificate: null } });
+    const { revokedAt: _revokedAt, ...issued } = certificate;
+    return res.status(200).json({ data: { ...updated, certificate: issued } });
   })
 );
 

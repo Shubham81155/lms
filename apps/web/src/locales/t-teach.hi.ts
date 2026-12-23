@@ -140,6 +140,7 @@ export const teachHi: Record<keyof typeof teachEn, string> = {
   'teach.roster.finalGrade': 'अंतिम ग्रेड (वैकल्पिक)',
   'teach.roster.finalGradeAria': '{name} का अंतिम ग्रेड',
   'teach.roster.below': '{passing} से कम को अनुत्तीर्ण दर्ज किया जाता है।',
+  'teach.roster.gradebookHint': 'यदि कोर्स में ग्रेडबुक है, तो ग्रेड खाली छोड़ें: स्वीकृत कोर्स ग्रेड का उपयोग किया जाएगा।',
   'teach.roster.confirm': 'पुष्टि करें',
   'teach.roster.confirmAria': '{name} के पूर्ण होने की पुष्टि करें',
   'teach.roster.saving': 'सहेजा जा रहा है…',

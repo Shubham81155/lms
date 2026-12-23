@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { CreditCard } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useAction, useApiData } from '@/hooks/useApiData';
 import { Banner } from '@/components/admin/IdentityPanels';
 import { CellLabel, stackTable as st } from '@/components/admin/stackTable';
@@ -201,31 +201,73 @@ const PlanForm: React.FC<{ plan: Plan | null; onSaved: (message: string) => void
   );
 };
 
+/** The plan box: nothing chosen yet, or explicitly no plan. */
+const UNSET = '';
+const NO_PLAN = 'none';
+
+/** The API refuses to replace a plan that is being paid for through Razorpay until that subscription is cancelled. */
+const paysOnline = (e: unknown) =>
+  e instanceof ApiError && e.status === 409 && /subscription has to be cancelled|pays through razorpay/i.test(e.message);
+
 /** Gives one organisation a plan (or none) and seat count without going through payment. */
 const AssignPlan: React.FC<{ plans: Plan[]; onDone: (message: string) => void }> = ({ plans, onDone }) => {
   const t = useT();
   const orgs = useApiData<{ data: Org[] }>('/api/v1/operator/tenants');
-  const { busy, error, run } = useAction();
+  const { busy, error, run, clearError } = useAction();
   const [orgId, setOrgId] = useState('');
-  const [planId, setPlanId] = useState('');
+  const [planId, setPlanId] = useState(UNSET);
+  const [confirm, setConfirm] = useState<'remove' | 'cancel' | null>(null);
+  // The organisation whose online subscription is in the way.
+  const [subscribed, setSubscribed] = useState<string | null>(null);
   const [seats, setSeats] = useState('');
   const org = orgs.data?.data.find((o) => o.id === orgId);
   const seatsN = seats.trim() === '' ? undefined : Number(seats);
   const seatsOk = seatsN === undefined || (Number.isInteger(seatsN) && seatsN >= 1 && seatsN <= PLAN_LIMIT_MAX);
 
-  const assign = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!org) return;
+  const realPlan = planId !== UNSET && planId !== NO_PLAN;
+  const changed = () => {
+    clearError();
+    setConfirm(null);
+    setSubscribed(null);
+  };
+
+  const save = () => {
+    if (!org || planId === UNSET) return;
     run(async () => {
-      await api.post(`/api/v1/operator/organizations/${org.id}/plan`, {
-        planId: planId || null,
-        ...(seatsN !== undefined && planId ? { seats: seatsN } : {}),
-      });
+      setConfirm(null);
+      setSubscribed(null);
+      try {
+        await api.post(`/api/v1/operator/organizations/${org.id}/plan`, {
+          planId: realPlan ? planId : null,
+          ...(seatsN !== undefined && realPlan ? { seats: seatsN } : {}),
+        });
+      } catch (err) {
+        if (paysOnline(err)) setSubscribed(org.id);
+        throw err;
+      }
       onDone(
-        planId
+        realPlan
           ? t('plans.assign.done', { org: org.name, plan: plans.find((p) => p.id === planId)?.name ?? '' })
           : t('plans.assign.none', { org: org.name })
       );
+      setPlanId(UNSET);
+      orgs.reload();
+    });
+  };
+  const assign = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (planId === NO_PLAN) {
+      clearError();
+      setConfirm('remove');
+    } else save();
+  };
+  const cancelSubscription = () => {
+    if (!org) return;
+    run(async () => {
+      await api.post(`/api/v1/operator/organizations/${org.id}/subscription/cancel`, {});
+      setConfirm(null);
+      setSubscribed(null);
+      onDone(t('plans.cancel.done', { org: org.name }));
       orgs.reload();
     });
   };
@@ -238,7 +280,15 @@ const AssignPlan: React.FC<{ plans: Plan[]; onDone: (message: string) => void }>
     >
       <label className="space-y-1 text-[11px] font-semibold text-ink-muted">
         {t('plans.assign.org')}
-        <select className={input} value={orgId} onChange={(e) => setOrgId(e.target.value)} required>
+        <select
+          className={input}
+          value={orgId}
+          onChange={(e) => {
+            changed();
+            setOrgId(e.target.value);
+          }}
+          required
+        >
           <option value="">{t('plans.assign.choose')}</option>
           {(orgs.data?.data ?? [])
             .filter((o) => o.status !== 'ARCHIVED')
@@ -251,8 +301,17 @@ const AssignPlan: React.FC<{ plans: Plan[]; onDone: (message: string) => void }>
       </label>
       <label className="space-y-1 text-[11px] font-semibold text-ink-muted">
         {t('plans.assign.plan')}
-        <select className={input} value={planId} onChange={(e) => setPlanId(e.target.value)}>
-          <option value="">{t('plans.assign.noPlan')}</option>
+        <select
+          className={input}
+          value={planId}
+          onChange={(e) => {
+            changed();
+            setPlanId(e.target.value);
+          }}
+          required
+        >
+          <option value={UNSET}>{t('plans.assign.choose')}</option>
+          <option value={NO_PLAN}>{t('plans.assign.noPlan')}</option>
           {plans.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
@@ -267,18 +326,49 @@ const AssignPlan: React.FC<{ plans: Plan[]; onDone: (message: string) => void }>
           inputMode="numeric"
           value={seats}
           onChange={(e) => setSeats(e.target.value)}
-          disabled={!planId}
+          disabled={!realPlan}
           placeholder={org ? t('plans.assign.inUse', { count: t.number(org.seatsUsed) }) : ''}
         />
       </label>
       <div className="flex items-end">
-        <button type="submit" className={primary} disabled={busy || !org || !seatsOk}>
+        <button type="submit" className={primary} disabled={busy || !org || planId === UNSET || (realPlan && !seatsOk)}>
           {t('plans.assign.submit')}
         </button>
       </div>
-      {error && (
+      {(error || orgs.error) && (
         <div className="sm:col-span-4">
-          <Banner kind="error">{error}</Banner>
+          <Banner kind="error">{error || orgs.error}</Banner>
+        </div>
+      )}
+      {org && subscribed === org.id && confirm === null && (
+        <div className="sm:col-span-4">
+          <button type="button" className={ghost} disabled={busy} onClick={() => setConfirm('cancel')}>
+            {t('plans.cancel.open')}
+          </button>
+        </div>
+      )}
+      {org && confirm && (
+        <div
+          role="alertdialog"
+          aria-label={t(confirm === 'cancel' ? 'plans.cancel.aria' : 'plans.assign.removeAria', { org: org.name })}
+          className="rounded-xl border border-danger/40 bg-danger/5 p-3 sm:col-span-4"
+        >
+          <p className="text-[11px] text-ink">
+            {t(confirm === 'cancel' ? 'plans.cancel.body' : 'plans.assign.removeBody', { org: org.name })}
+          </p>
+          <div className="mt-2 flex justify-end gap-2">
+            <button type="button" className={ghost} disabled={busy} onClick={() => setConfirm(null)}>
+              {t(confirm === 'cancel' ? 'plans.cancel.keep' : 'plans.form.cancel')}
+            </button>
+            <button
+              type="button"
+              className="px-3 py-1.5 bg-danger hover:opacity-90 text-on-danger rounded-lg text-[11px] font-bold disabled:opacity-50"
+              disabled={busy}
+              onClick={confirm === 'cancel' ? cancelSubscription : save}
+            >
+              {t(confirm === 'cancel' ? 'plans.cancel.open' : 'plans.assign.removeButton')}
+            </button>
+          </div>
         </div>
       )}
     </form>

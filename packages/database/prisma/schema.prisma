@@ -185,6 +185,8 @@ model ScormPackage {
   /// The uploaded zip it was unpacked from. A virus scan that later finds malware in it withdraws the package.
   sourceFileId String?
   sourceFile   StoredFile?    @relation(fields: [sourceFileId], references: [id], onDelete: SetNull)
+  /// Set when a virus scan found malware in its zip. Outlives the zip, which retention removes.
+  withdrawnAt  DateTime?
   title        String
   /// "1.2" or "2004"
   version      String
@@ -293,6 +295,11 @@ model User {
   // Identity Provider federation
   idpProvider  String? // "SAML", "OIDC", "AZURE_AD", "GOOGLE", "LOCAL"
   idpSubjectId String? // External SSO subject/sub
+  /// The identity provider (OIDC issuer or SAML entity id) idpSubjectId came from. When the organisation moves to
+  /// another provider, an account bound to the old one may be bound again.
+  idpIssuer    String?
+  /// The directory's own id for the person (SCIM externalId), kept apart from the sign-in identity.
+  scimExternalId String?
 
   // Security controls
   mfaEnabled        Boolean   @default(false)
@@ -343,6 +350,7 @@ model User {
 
   @@unique([tenantId, email])
   @@unique([tenantId, idpSubjectId])
+  @@unique([tenantId, scimExternalId])
   @@index([tenantId, role])
   // "Find my organisation" looks an address up across organisations (find_tenants_for_email).
   @@index([email])
@@ -575,6 +583,8 @@ model Certificate {
   certificateNumber String     @unique // e.g. "CERT-2026-X89J"
   issuedAt          DateTime   @default(now())
   expiresAt         DateTime?
+  /// Set when the result it certifies no longer stands (failed or reopened); cleared when the course is passed again.
+  revokedAt         DateTime?
   pdfUrl            String? // PDF rendering is not implemented yet
   verificationQr    String // URL for public verification
 }
@@ -810,6 +820,8 @@ model Notification {
   emailStatus   String    @default("NONE")
   emailAttempts Int       @default(0)
   emailedAt     DateTime?
+  /// When a dispatcher took it to send; another one leaves it alone until the claim has gone stale.
+  emailClaimedAt DateTime?
 
   @@index([tenantId, emailStatus, createdAt])
   @@index([tenantId, userId, readAt, createdAt])
@@ -1451,6 +1463,8 @@ model Subscription {
   cancelAtPeriodEnd      Boolean   @default(false)
   /// Since when a charge has been failing; after BILLING_GRACE_DAYS the organisation goes read-only.
   pastDueSince           DateTime?
+  /// When Razorpay created the newest event applied to this row; an older one that arrives late changes no state.
+  lastEventAt            DateTime?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 

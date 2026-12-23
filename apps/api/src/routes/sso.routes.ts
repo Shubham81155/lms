@@ -138,6 +138,7 @@ router.get('/callback', async (req: Request, res: Response) => {
       const result = await resolveSsoUser({
         tenantId: flow.tenantId,
         provider: 'OIDC',
+        issuer: conn.issuer,
         subject: claims.sub,
         email: claims.email,
         emailTrusted: claims.email_verified === true,

@@ -7,6 +7,7 @@ import { useT } from '@/lib/i18n';
 import { Button, Input, Modal, Select, cardClasses } from '@/components/ui';
 import { Banner } from '@/components/admin/identity/Banner';
 import { BulkImport } from '@/components/admin/BulkImport';
+import { useClampPage } from '@/components/admin/useClampPage';
 import { InviteUserForm } from '@/components/admin/users/InviteUserForm';
 import { UserRow } from '@/components/admin/users/UserRow';
 import { ROLES, STATUSES, formatEnumLabel, type Notice, type Person } from '@/components/admin/users/shared';
@@ -40,6 +41,7 @@ export const UserManager: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     status: status || undefined,
   });
   const people = list.data?.data ?? [];
+  useClampPage(page, list.data?.pagination.totalPages, setPage);
 
   return (
     <Modal

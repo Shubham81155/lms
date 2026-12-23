@@ -109,6 +109,7 @@ export const complyEn = {
   'comply.priv.find': 'Find',
   'comply.priv.searching': 'Searching…',
   'comply.priv.nobody': 'Nobody matches that search.',
+  'comply.priv.more': 'Showing {shown} of {total} matches. Type more of the name or the e-mail address to find the right person.',
   'comply.priv.export': 'Export',
   'comply.priv.erase': 'Erase',
   'comply.priv.selfTitle': 'Use Security & privacy in the sidebar to erase your own account',

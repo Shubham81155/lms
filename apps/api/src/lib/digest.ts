@@ -12,7 +12,7 @@ import { tenantUrl } from './tenant-url';
 // Digest e-mails: one summary of what a person missed (unread notifications that were not e-mailed on their own,
 // deadlines in the next seven days, new announcements, upcoming live classes), sent daily or weekly at the hour
 // the person picked in their own time zone (UTC until they set one). Everyone gets a WEEKLY digest until they
-// change it (opt-out), and every e-mail carries a signed one-click unsubscribe link. Settings live in
+// change it (opt-out) or turn e-mail off altogether, and every e-mail carries a signed one-click unsubscribe link. Settings live in
 // NotificationPreference (digestFrequency, digestHour, digestWeekday, digestSections, lastDigestAt). SMS and push
 // are stored as flags there but nothing delivers them yet.
 //
@@ -441,6 +441,7 @@ async function processTenant(tenant: TenantRow, now: Date, budget: { left: numbe
           {
             notificationPref: {
               digestFrequency: { not: 'OFF' },
+              emailEnabled: true, // turning e-mail off turns the summary off too
               OR: [{ lastDigestAt: null }, { lastDigestAt: { lt: new Date(now.getTime() - 20 * 3_600_000) } }],
             },
           },
@@ -469,7 +470,7 @@ async function processTenant(tenant: TenantRow, now: Date, budget: { left: numbe
 
         // Claim the period: only one instance moves lastDigestAt from the value read here.
         const claimed = await prisma.notificationPreference.updateMany({
-          where: { userId: u.id, digestFrequency: pref.digestFrequency, lastDigestAt: pref.lastDigestAt },
+          where: { userId: u.id, digestFrequency: pref.digestFrequency, emailEnabled: true, lastDigestAt: pref.lastDigestAt },
           data: { lastDigestAt: now },
         });
         if (claimed.count !== 1) continue;

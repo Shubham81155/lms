@@ -95,6 +95,7 @@ export const peopleHi: Record<keyof typeof peopleEn, string> = {
   'people.minor.not': '18 से कम आयु के रूप में चिह्नित नहीं।',
   'people.minor.mark': '18 से कम आयु के रूप में चिह्नित करें',
   'people.minor.clear': '18 से कम आयु का चिह्न हटाएँ',
+  'people.minor.clearAsk': '{name} का 18 से कम आयु का चिह्न हटाएँ? अभिभावक का पता और सहमति मिटा दी जाएगी और वापस नहीं लाई जा सकेगी।',
   'people.minor.guardianEmail': 'अभिभावक का ईमेल',
   'people.minor.sending': 'भेजा जा रहा है…',
   'people.minor.ask': 'अभिभावक से पूछें',

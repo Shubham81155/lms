@@ -379,7 +379,7 @@ export const RESPONSES: ResponseTable = {
     errors: [400, 403, 404],
   },
   'GET /api/v1/extensions': { response: wrap(z.array(ExtensionView)), errors: [400, 403, 404] },
-  'PUT /api/v1/extensions': { response: wrap(ExtensionView), errors: [400, 403, 404] },
+  'PUT /api/v1/extensions': { response: wrap(ExtensionView), errors: [400, 403, 404, 409] },
   'DELETE /api/v1/extensions/:id': { response: { status: 204, description: 'Removed' }, errors: [403, 404] },
   'POST /api/v1/courses/:courseId/quizzes': { response: wrap(QuizRecord, 201), errors: [400, 403, 404] },
   'GET /api/v1/quizzes/:id': {

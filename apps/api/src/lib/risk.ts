@@ -97,14 +97,29 @@ export async function computeAtRisk(tenantId: string, courseIds: string[]) {
   const activity = new Map(lastXapi.map((r) => [r.actorUserId, r._max.timestamp]));
   const now = Date.now();
 
+  // Looked up per learner and course below; scanning every submission for every enrollment takes minutes at scale.
+  const keyOf = (userId: string, courseId: string) => `${userId}|${courseId}`;
+  const group = <T>(rows: T[], key: (row: T) => string) => {
+    const out = new Map<string, T[]>();
+    for (const row of rows) {
+      const k = key(row);
+      const list = out.get(k);
+      if (list) list.push(row);
+      else out.set(k, [row]);
+    }
+    return out;
+  };
+  const subsOf = group(subs, (s) => keyOf(s.userId, s.quiz.courseId));
+  const assignmentsOf = group(assignments, (a) => keyOf(a.userId, a.assignment.courseId));
+
   return enrollments
     .map((e) => {
-      const mine = subs.filter((s) => s.userId === e.userId && s.quiz.courseId === e.courseId);
+      const mine = subsOf.get(keyOf(e.userId, e.courseId)) ?? [];
       const pct = mine.filter((s) => s.score !== null && s.maxScore > 0).map((s) => ((s.score as number) / s.maxScore) * 100);
       const lastSeen = [activity.get(e.userId) ?? null, e.user.lastLoginAt]
         .filter((d): d is Date => !!d)
         .sort((a, b) => b.getTime() - a.getTime())[0];
-      const plagiarism = assignments.filter((a) => a.userId === e.userId && a.assignment.courseId === e.courseId);
+      const plagiarism = assignmentsOf.get(keyOf(e.userId, e.courseId)) ?? [];
       const risk = scoreRisk({
         progressPercent: e.progressPercent,
         failedQuizzes: mine.filter((s) => !s.passed).length,

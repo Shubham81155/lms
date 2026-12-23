@@ -31,6 +31,7 @@ export const identHi: Record<keyof typeof identEn, string> = {
   'ident.sso.clientId': 'क्लाइंट ID',
   'ident.sso.clientSecret': 'क्लाइंट सीक्रेट',
   'ident.sso.secretKeep': 'मौजूदा सीक्रेट रखने के लिए खाली छोड़ें',
+  'ident.sso.secretAgain': 'नए जारीकर्ता का सीक्रेट दर्ज करें',
   'ident.sso.enable': 'लॉगिन पेज पर सिंगल साइन-ऑन चालू करें',
   'ident.sso.confirmRemove': 'सिंगल साइन-ऑन कनेक्शन हटाएँ? उपयोगकर्ता अपने पासवर्ड से साइन-इन करेंगे।',
 
@@ -154,6 +155,8 @@ export const identHi: Record<keyof typeof identEn, string> = {
   'ident.audit.export': 'CSV निर्यात करें',
   'ident.audit.exporting': 'निर्यात हो रहा है…',
   'ident.audit.exportFailed': 'निर्यात विफल रहा।',
+  'ident.audit.exportLimit':
+    'CSV निर्यात में अधिकतम {max} प्रविष्टियाँ आती हैं और {total} मेल खाती हैं। बाकी को हिस्सों में निर्यात करने के लिए तारीख से फ़िल्टर करें।',
   'ident.audit.action': 'क्रिया',
   'ident.audit.allActions': 'सभी क्रियाएँ',
   'ident.audit.person': 'व्यक्ति (ई-मेल)',

@@ -177,6 +177,29 @@ router.post(
 
 // ---------------------------------------------------------------------------- grievance officer
 
+async function grievanceNotice(tenantId: string) {
+  const t = await basePrisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: {
+      name: true,
+      grievanceName: true,
+      grievanceEmail: true,
+      grievancePhone: true,
+      grievanceAddress: true,
+      grievanceSlaDays: true,
+    },
+  });
+  if (!t) throw new HttpError(404, 'Organisation not found');
+  return {
+    organisation: t.name,
+    officer:
+      t.grievanceName && t.grievanceEmail
+        ? { name: t.grievanceName, email: t.grievanceEmail, phone: t.grievancePhone, address: t.grievanceAddress }
+        : null,
+    responseDays: t.grievanceSlaDays,
+  };
+}
+
 /** GET /api/v1/privacy/grievance-officer - public: whom to complain to at the organisation named by the address */
 router.get(
   '/grievance-officer',
@@ -184,28 +207,15 @@ router.get(
   route('Failed to load the grievance officer', async (req, res) => {
     const tenant = await resolveTenant(req.tenantHints);
     if (!tenant) throw new HttpError(404, 'Organisation not found');
-    const t = await basePrisma.tenant.findUnique({
-      where: { id: tenant.id },
-      select: {
-        name: true,
-        grievanceName: true,
-        grievanceEmail: true,
-        grievancePhone: true,
-        grievanceAddress: true,
-        grievanceSlaDays: true,
-      },
-    });
-    return res.json({
-      data: {
-        organisation: t?.name ?? tenant.name,
-        officer:
-          t?.grievanceName && t.grievanceEmail
-            ? { name: t.grievanceName, email: t.grievanceEmail, phone: t.grievancePhone, address: t.grievanceAddress }
-            : null,
-        responseDays: t?.grievanceSlaDays ?? null,
-      },
-    });
+    return res.json({ data: await grievanceNotice(tenant.id) });
   })
+);
+
+/** GET /api/v1/privacy/grievance-officer/settings - the same for the signed-in administrator's own organisation, to edit it */
+router.get(
+  '/grievance-officer/settings',
+  ...adminOnly,
+  route('Failed to load the grievance officer', async (req, res) => res.json({ data: await grievanceNotice(tenantIdOf(req)) }))
 );
 
 /** PUT /api/v1/privacy/grievance-officer - set (or clear) the officer shown on the notice (administrators) */

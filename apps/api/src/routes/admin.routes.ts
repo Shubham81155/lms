@@ -18,7 +18,8 @@ const adminOnly = requireRole('SUPER_ADMIN', 'TENANT_ADMIN');
 const color = z.string().regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/);
 
 export const updateTenantSchema = z.object({
-  name: z.string().trim().min(2).max(100).optional(),
+  // As long as an organisation's name can be when it is created.
+  name: z.string().trim().min(2).max(120).optional(),
   logoUrl: httpUrl.or(z.literal('')).nullable().optional(),
   primaryColor: color.optional(),
   secondaryColor: color.optional(),
@@ -151,12 +152,13 @@ router.get(
   })
 );
 
-const EXPORT_MAX = 50_000;
+/** Rows an audit export holds at most; an object so a test can lower it. */
+export const exportLimit = { max: 50_000 };
 const EXPORT_PAGE = 2_000;
 
 /**
  * GET /api/v1/admin/audit-logs/export.csv: the filtered audit trail as CSV (newest first, at most 50,000
- * rows), streamed in pages. The export itself is audited.
+ * rows), streamed in pages. When there are more, the header X-Export-Truncated is "true". The export is audited.
  */
 router.get(
   '/audit-logs/export.csv',
@@ -175,16 +177,30 @@ router.get(
       diffJson: { filters: { ...q, page: undefined, limit: undefined } },
     });
 
+    const truncated =
+      (
+        await prisma.auditLog.findMany({
+          where,
+          select: { id: true },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: exportLimit.max,
+          take: 1,
+        })
+      ).length > 0;
+    if (truncated) {
+      res.setHeader('X-Export-Truncated', 'true');
+      res.append('Access-Control-Expose-Headers', 'X-Export-Truncated');
+    }
     res.setHeader('content-type', 'text/csv; charset=utf-8');
     res.setHeader('content-disposition', `attachment; filename="audit-log-${new Date().toISOString().slice(0, 10)}.csv"`);
     res.write('﻿');
     res.write(csvRow(['time', 'action', 'resource_type', 'resource_id', 'user_email', 'user_role', 'ip_address', 'user_agent', 'details']));
     let cursor: string | undefined;
-    for (let sent = 0; sent < EXPORT_MAX;) {
+    for (let sent = 0; sent < exportLimit.max;) {
       const batch = await prisma.auditLog.findMany({
         where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: Math.min(EXPORT_PAGE, EXPORT_MAX - sent),
+        take: Math.min(EXPORT_PAGE, exportLimit.max - sent),
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         include: { user: { select: { email: true, role: true } } },
       });

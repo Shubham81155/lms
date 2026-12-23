@@ -13,7 +13,8 @@ import type { Campus } from './shared';
 const NameCode: React.FC<{
   placeholderName: string;
   submitLabel: string;
-  onSubmit: (v: { name: string; code: string }) => Promise<unknown>;
+  /** Answers true when it was saved; what was typed is kept otherwise. */
+  onSubmit: (v: { name: string; code: string }) => Promise<boolean | undefined>;
   disabled: boolean;
 }> = ({ placeholderName, submitLabel, onSubmit, disabled }) => {
   const t = useT();
@@ -25,7 +26,7 @@ const NameCode: React.FC<{
       className="flex flex-wrap items-end gap-2"
       onSubmit={async (e) => {
         e.preventDefault();
-        await onSubmit({ name: name.trim(), code: normaliseCode(code) });
+        if (!(await onSubmit({ name: name.trim(), code: normaliseCode(code) }))) return;
         setName('');
         setCode('');
       }}
@@ -124,6 +125,7 @@ export const CampusPanel: React.FC = () => {
     run(async () => {
       await fn();
       await reload();
+      return true;
     });
 
   const campuses = data?.data ?? [];

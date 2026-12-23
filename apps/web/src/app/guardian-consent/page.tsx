@@ -1,11 +1,11 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { AuthCard, buttonClass } from '@/components/AuthCard';
 import { Banner } from '@/components/admin/IdentityPanels';
+import { useUrlToken } from '@/hooks/useUrlToken';
 import { RichText, useLocale } from '@/lib/i18n';
 
 interface Info {
@@ -16,13 +16,14 @@ interface Info {
 
 function GuardianConsent() {
   const { t, locale } = useLocale();
-  const token = useSearchParams().get('token') ?? '';
+  const { token, forget } = useUrlToken('guardian-consent');
   const [info, setInfo] = useState<Info | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'done' | 'error'>('loading');
   const [message, setMessage] = useState<{ key: 'incomplete' | 'checkFailed' | 'saveFailed' } | { text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (token === null) return;
     if (!token) {
       setState('error');
       setMessage({ key: 'incomplete' });
@@ -45,6 +46,7 @@ function GuardianConsent() {
     setMessage(null);
     try {
       await api.post('/api/v1/privacy/guardian-consent', { token });
+      forget();
       setState('done');
     } catch (err) {
       setMessage(err instanceof ApiError ? { text: err.message } : { key: 'saveFailed' });
@@ -89,9 +91,5 @@ function GuardianConsent() {
 }
 
 export default function GuardianConsentPage() {
-  return (
-    <Suspense fallback={null}>
-      <GuardianConsent />
-    </Suspense>
-  );
+  return <GuardianConsent />;
 }

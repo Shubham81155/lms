@@ -46,6 +46,7 @@ router.get(
           certificateNumber: true,
           issuedAt: true,
           expiresAt: true,
+          revokedAt: true,
           enrollment: {
             select: {
               completedAt: true,
@@ -60,7 +61,9 @@ router.get(
 
     const expired = !!certificate.expiresAt && certificate.expiresAt < new Date();
     return res.status(200).json({
-      valid: !expired,
+      valid: !expired && !certificate.revokedAt,
+      /** The result it certified no longer stands (graded again, or the course was reopened). */
+      revoked: !!certificate.revokedAt,
       certificateNumber: certificate.certificateNumber,
       issuedAt: certificate.issuedAt,
       expiresAt: certificate.expiresAt,

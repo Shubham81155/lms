@@ -21,9 +21,12 @@ export async function extensionFor(userId: string, item: { quizId: string } | { 
   return row?.dueAt ?? null;
 }
 
-/** The later of the course date and the learner's extension (an extension never shortens a deadline). */
+/**
+ * The later of the course date and the learner's extension (an extension never shortens a deadline). Without a
+ * course date there is nothing to extend: an extension left over from a removed date sets no deadline of its own.
+ */
 export const personalDue = (due: Date | null, extension: Date | null): Date | null =>
-  extension && (!due || extension > due) ? extension : due;
+  due && extension && extension > due ? extension : due;
 
 /** Throws when the quiz cannot be started now: before it opens, or after it closes for this learner. */
 export function assertQuizOpen(quiz: { availableFrom: Date | null; dueAt: Date | null }, extension: Date | null, now = new Date()) {

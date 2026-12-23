@@ -6,6 +6,7 @@ import { HttpError, route } from '../lib/http';
 import { idSchema, parseBody } from '../lib/validate';
 import { isAdminRole, requireCourseEditor } from '../lib/access';
 import { logAuditEvent } from '../lib/audit';
+import { withCourseSlot } from '../lib/billing';
 import { notifyMany } from '../lib/notify';
 import { authenticateJWT, requireRole, tenantIdOf } from '../middleware/auth';
 import { saveVersionOnPublish } from '../lib/course-versions';
@@ -179,15 +180,18 @@ router.post(
     const tenantId = tenantIdOf(req);
     const course = await prisma.course.findFirst({
       where: { id: idSchema.parse(req.params.id), tenantId },
-      select: { id: true, code: true, title: true, reviewStatus: true, reviewSubmittedById: true },
+      select: { id: true, code: true, title: true, status: true, reviewStatus: true, reviewSubmittedById: true },
     });
     if (!course) throw new HttpError(404, 'Course not found');
     if (course.reviewStatus !== 'PENDING') throw new HttpError(409, 'This course is not waiting for review');
     const now = new Date();
-    await prisma.course.update({
+    const publish = {
       where: { id: course.id },
       data: { status: CourseStatus.PUBLISHED, reviewStatus: null, reviewNote: null, reviewedById: req.user!.id, reviewedAt: now },
-    });
+    };
+    // Publishing an archived course brings it back under the plan's course limit.
+    if (course.status === CourseStatus.ARCHIVED) await withCourseSlot(tenantId, (tx) => tx.course.update(publish));
+    else await prisma.course.update(publish);
     await saveVersionOnPublish(tenantId, course.id, req.user!.id);
     const team = await courseTeam(course.id, course.reviewSubmittedById);
     await notifyMany(

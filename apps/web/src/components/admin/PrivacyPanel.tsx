@@ -32,7 +32,10 @@ export const PrivacyPanel: React.FC = () => {
   const { user: me } = useAuth();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState<string | null>(null);
-  const results = useApiData<{ data: TenantUser[] }>(search === null ? null : '/api/v1/users', { search: search ?? undefined, limit: 10 });
+  const results = useApiData<{ data: TenantUser[]; pagination: { total: number } }>(search === null ? null : '/api/v1/users', {
+    search: search ?? undefined,
+    limit: 10,
+  });
   const { busy, error, run } = useAction();
   const [done, setDone] = useState<{ kind: 'export' | 'erase'; email: string } | null>(null);
   const [erasing, setErasing] = useState<TenantUser | null>(null);
@@ -95,6 +98,11 @@ export const PrivacyPanel: React.FC = () => {
       {results.isLoading && <p className="text-xs text-ink-subtle">{t('comply.priv.searching')}</p>}
       {results.data && results.data.data.length === 0 && <p className="text-xs text-ink-subtle">{t('comply.priv.nobody')}</p>}
 
+      {results.data && results.data.pagination.total > results.data.data.length && (
+        <p className="text-xs text-ink" role="status">
+          {t('comply.priv.more', { shown: t.number(results.data.data.length), total: t.number(results.data.pagination.total) })}
+        </p>
+      )}
       {results.data && results.data.data.length > 0 && (
         <ul className="divide-y divide-line border border-line rounded-2xl overflow-hidden">
           {results.data.data.map((u) => {

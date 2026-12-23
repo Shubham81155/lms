@@ -27,7 +27,10 @@ const BillingLink: React.FC<{ onClick: () => void }> = ({ onClick }) => {
 
 /** trialEndsText in the reader's language. */
 function whenText(t: Translator, daysLeft: number | null, trialEndsAt: string | null): string {
-  if (daysLeft === null) return trialEndsAt ? t('trial.when.on', { date: t.date(trialEndsAt) }) : t('trial.when.soon');
+  if (daysLeft === null)
+    return trialEndsAt
+      ? t('trial.when.on', { date: t.date(trialEndsAt, { dateStyle: 'medium', timeZone: undefined }) })
+      : t('trial.when.soon');
   if (daysLeft <= 0) return t('trial.when.today');
   if (daysLeft === 1) return t('trial.when.tomorrow');
   return t.plural('trial.when.inDays', daysLeft);
@@ -46,8 +49,10 @@ export const TrialBanner: React.FC<{ onOpenBilling?: () => void }> = ({ onOpenBi
         <Lock className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
         <p>
           <span className="font-semibold">{t.paymentLapsed ? tr('trial.lapsed') : tr('trial.ended')}</span> — {tr('trial.readOnly')}
-          {t.readOnlyUntil ? ` ${tr('trial.readOnlyUntil', { date: tr.date(t.readOnlyUntil) })}` : ''}.{' '}
-          {onOpenBilling ? <BillingLink onClick={onOpenBilling} /> : tr('trial.contactUs')}
+          {t.readOnlyUntil
+            ? ` ${tr('trial.readOnlyUntil', { date: tr.date(t.readOnlyUntil, { dateStyle: 'medium', timeZone: undefined }) })}`
+            : ''}
+          . {onOpenBilling ? <BillingLink onClick={onOpenBilling} /> : tr('trial.contactUs')}
         </p>
       </div>
     );
@@ -62,7 +67,7 @@ export const TrialBanner: React.FC<{ onOpenBilling?: () => void }> = ({ onOpenBi
       <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
       <p>
         <span className="font-semibold">{tr('trial.endsIn', { when: whenText(tr, t.daysLeft, t.trialEndsAt) })}</span>
-        {t.trialEndsAt ? ` (${tr.date(t.trialEndsAt)})` : ''}. {tr('trial.afterwards')}{' '}
+        {t.trialEndsAt ? ` (${tr.date(t.trialEndsAt, { dateStyle: 'medium', timeZone: undefined })})` : ''}. {tr('trial.afterwards')}{' '}
         {onOpenBilling ? <BillingLink onClick={onOpenBilling} /> : tr('trial.contactUs')}
       </p>
     </div>

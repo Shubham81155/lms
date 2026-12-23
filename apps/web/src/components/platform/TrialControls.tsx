@@ -29,9 +29,12 @@ export const parseTrialDays = (v: string): number | null => {
   return Number.isInteger(n) && n >= 0 && n <= 365 ? n : null;
 };
 
+/** The days to send when creating an organisation: undefined (blank) leaves the choice to the platform default; null is not valid. */
+export const trialDaysInput = (v: string): number | null | undefined => (v.trim() === '' ? undefined : parseTrialDays(v));
+
 /**
- * "Start as trial (days)" for the approve and create forms. Starts with the platform default once it has
- * loaded (unless the operator already typed something); 0 or blank creates an active (paid) organisation.
+ * "Start as trial (days)" for the approve and create forms. Blank, until the platform default has loaded, means
+ * that default (the API applies it); 0 creates an active (paid) organisation.
  */
 export const TrialDaysField: React.FC<{ value: string; onChange: (v: string) => void; className: string }> = ({
   value,
@@ -46,7 +49,7 @@ export const TrialDaysField: React.FC<{ value: string; onChange: (v: string) => 
     // Only when the default arrives; the operator's own entry wins afterwards.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
-  const days = parseTrialDays(value);
+  const days = trialDaysInput(value);
   return (
     <label className="space-y-1 text-[11px] font-semibold text-ink-muted">
       {t('operator.trialDays.label')}
@@ -64,9 +67,11 @@ export const TrialDaysField: React.FC<{ value: string; onChange: (v: string) => 
       <span className={`block font-normal ${days === null ? 'text-danger' : 'text-ink-subtle'}`}>
         {days === null
           ? t('operator.trialDays.invalid')
-          : days === 0
-            ? t('operator.trialDays.zero')
-            : t('operator.trialDays.endsOn', { date: formatDay(t, new Date(Date.now() + days * 86_400_000).toISOString()) })}
+          : days === undefined
+            ? t('operator.trialDays.default')
+            : days === 0
+              ? t('operator.trialDays.zero')
+              : t('operator.trialDays.endsOn', { date: formatDay(t, new Date(Date.now() + days * 86_400_000).toISOString()) })}
       </span>
     </label>
   );

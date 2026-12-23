@@ -1,3 +1,4 @@
+import { SUPPORT_USER_EMAIL } from './support-access';
 import { z } from 'zod';
 import { prisma, runInTenantTransaction } from './prisma';
 import { HttpError } from './http';
@@ -214,7 +215,9 @@ export async function consentReport(tenantId: string) {
         FROM "ConsentRecord" WHERE "tenantId" = ${tenantId} ORDER BY "userId", "purposeKey", "createdAt" DESC
       ) latest GROUP BY "purposeKey", "version", "granted"`
   );
-  const people = await prisma.user.count({ where: { tenantId, erasedAt: null, status: { in: ['ACTIVE', 'INVITED'] } } });
+  const people = await prisma.user.count({
+    where: { tenantId, erasedAt: null, status: { in: ['ACTIVE', 'INVITED'] }, email: { not: SUPPORT_USER_EMAIL } },
+  });
   return purposes.map((p) => {
     const mine = rows.filter((r) => r.purposeKey === p.key);
     const count = (granted: boolean, version?: number) =>

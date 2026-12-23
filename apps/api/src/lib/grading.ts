@@ -173,5 +173,6 @@ export function normalizeAnswers(input: Record<string, Answer> | { questionId: s
 /** Whether a graded quiz passes. A quiz with ungraded manual questions has no verdict yet. */
 export function hasPassed(score: number, maxScore: number, passingPercent: number, pendingManual: number): boolean {
   if (pendingManual > 0 || maxScore <= 0) return false;
-  return (score / maxScore) * 100 >= passingPercent;
+  // Compared without dividing, with a hair of tolerance: 57 of 100 is 56.99999999999999% in floating point.
+  return score * 100 >= passingPercent * maxScore - 1e-6 * maxScore;
 }

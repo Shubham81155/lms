@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { SUPPORT_USER_EMAIL } from './support-access';
 import { z } from 'zod';
 import { runWithTenant } from '@enterprise-lms/database';
 import type { Prisma } from '@enterprise-lms/database';
@@ -11,7 +12,8 @@ import { invalidateTenantSessions, PAYMENT_LAPSED } from './session';
 import { invalidate } from './cache';
 import { startPeriodicJob, stopPeriodicJobs, withJobLock } from './job-lock';
 import { computeGst, invoicePdf, nextInvoiceNumber, sellerParty, type Party } from './billing-invoice';
-import { razorpay, razorpayConfigured, validWebhookSignature } from './razorpay';
+import { endRazorpaySubscription, razorpay, razorpayConfigured, subscriptionEnded, validWebhookSignature } from './razorpay';
+import { mailAdmins } from './trial';
 import type { Actor } from './organizations';
 
 // Billing: plans the operator sells, an organisation's subscription (paid through Razorpay, or assigned by the
@@ -123,14 +125,23 @@ async function auditBilling(
 
 // --------------------------------------------------------------------------- usage and limits
 
+/** Bytes stored for an organisation: uploads, and what its SCORM packages unpacked to. */
+async function storageUsed(client: Tx | typeof prisma, tenantId: string): Promise<number> {
+  const [files, packages] = await Promise.all([
+    client.storedFile.aggregate({ where: { tenantId }, _sum: { sizeBytes: true } }),
+    client.scormPackage.aggregate({ where: { tenantId }, _sum: { sizeBytes: true } }),
+  ]);
+  return (files._sum.sizeBytes ?? 0) + (packages._sum.sizeBytes ?? 0);
+}
+
 export async function usageOf(tenantId: string) {
   return runWithTenant(tenantId, async () => {
-    const [seats, courses, files] = await Promise.all([
-      prisma.user.count({ where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } } }),
+    const [seats, courses, storageBytes] = await Promise.all([
+      prisma.user.count({ where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] }, email: { not: SUPPORT_USER_EMAIL } } }),
       prisma.course.count({ where: { tenantId, status: { not: 'ARCHIVED' } } }),
-      prisma.storedFile.aggregate({ where: { tenantId }, _sum: { sizeBytes: true } }),
+      storageUsed(prisma, tenantId),
     ]);
-    return { seats, courses, storageBytes: files._sum.sizeBytes ?? 0 };
+    return { seats, courses, storageBytes };
   });
 }
 
@@ -194,18 +205,21 @@ export function withCourseSlot<T>(tenantId: string, fn: (tx: Tx) => Promise<T>):
   });
 }
 
+/** Locks the tenant and throws 402 when storing `addBytes` more would pass the plan's storage limit. Adding nothing is always allowed. */
+export async function checkStorageRoom(tx: Tx, tenantId: string, addBytes: number): Promise<void> {
+  await lockTenant(tx, tenantId);
+  if (addBytes <= 0) return;
+  const sub = await tx.subscription.findUnique({ where: { tenantId } });
+  if (!sub || (sub.status !== 'ACTIVE' && sub.status !== 'PAST_DUE')) return;
+  const plan = await tx.plan.findUnique({ where: { id: sub.planId } });
+  if (plan?.storageGb == null) return;
+  if ((await storageUsed(tx, tenantId)) + addBytes > plan.storageGb * 1024 ** 3) throw storageFull();
+}
+
 /** Checks the storage limit for `addBytes` more and runs `fn` (which records the file) under the tenant lock. */
 export function withStorage<T>(tenantId: string, addBytes: number, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return runInTenantTransaction(tenantId, async (tx) => {
-    await lockTenant(tx, tenantId);
-    const sub = await tx.subscription.findUnique({ where: { tenantId } });
-    if (sub && (sub.status === 'ACTIVE' || sub.status === 'PAST_DUE')) {
-      const plan = await tx.plan.findUnique({ where: { id: sub.planId } });
-      if (plan?.storageGb != null) {
-        const sum = await tx.storedFile.aggregate({ where: { tenantId }, _sum: { sizeBytes: true } });
-        if ((sum._sum.sizeBytes ?? 0) + addBytes > plan.storageGb * 1024 ** 3) throw storageFull();
-      }
-    }
+    await checkStorageRoom(tx, tenantId, addBytes);
     return fn(tx);
   });
 }
@@ -232,6 +246,8 @@ export async function billingOverview(tenantId: string) {
     seats: live ? sub!.seats : null,
     currentPeriodEnd: live ? iso(sub!.currentPeriodEnd) : null,
     cancelAtPeriodEnd: live ? sub!.cancelAtPeriodEnd : false,
+    /** The operator set the plan up by hand: it is not paid through Razorpay and cannot be cancelled here. */
+    assignedByOperator: inForce && !sub!.razorpaySubscriptionId,
     /** Checkout started but the payment not yet confirmed by Razorpay's webhook. */
     pending: !!sub && sub.status === 'PENDING',
     pendingSince: sub && sub.status === 'PENDING' ? sub.updatedAt : null,
@@ -301,15 +317,67 @@ async function razorpayPlanFor(
     interval,
     amountPaise,
   });
-  await basePrisma.plan.update({
-    where: { id: plan.id },
-    data: interval === 'MONTH' ? { razorpayMonthlyPlanId: created.id } : { razorpayYearlyPlanId: created.id },
-  });
-  return created.id;
+  // Kept only while the price is still the one just registered and nobody registered it first.
+  const kept =
+    interval === 'MONTH'
+      ? await basePrisma.plan.updateMany({
+          where: { id: plan.id, monthlyPaise: amountPaise, razorpayMonthlyPlanId: null },
+          data: { razorpayMonthlyPlanId: created.id },
+        })
+      : await basePrisma.plan.updateMany({
+          where: { id: plan.id, yearlyPaise: amountPaise, razorpayYearlyPlanId: null },
+          data: { razorpayYearlyPlanId: created.id },
+        });
+  if (kept.count === 1) return created.id;
+  const fresh = await basePrisma.plan.findUniqueOrThrow({ where: { id: plan.id } });
+  const [price, id] =
+    interval === 'MONTH' ? [fresh.monthlyPaise, fresh.razorpayMonthlyPlanId] : [fresh.yearlyPaise, fresh.razorpayYearlyPlanId];
+  if (price !== amountPaise)
+    throw HttpError.coded(
+      409,
+      'PLAN_PRICE_CHANGED',
+      'The price of this plan has just changed. Reload the page and check it before you subscribe'
+    );
+  return id ?? created.id;
 }
 
 /** How long an unfinished subscribe() claim blocks another one (a crashed request must not block for ever). */
 const CLAIM_TTL_MS = 60_000;
+
+/**
+ * Makes sure an earlier checkout can no longer be paid before a new one replaces it. Refuses when its payment is in
+ * (or on its way in): replacing it then would take the customer's money twice.
+ */
+async function closeEarlierCheckout(razorpaySubscriptionId: string, tenantId: string): Promise<void> {
+  let state;
+  try {
+    state = await razorpay().fetchSubscription(razorpaySubscriptionId);
+  } catch (err) {
+    logger.warn({ err, tenantId }, 'could not read the state of the earlier checkout');
+    throw HttpError.coded(
+      409,
+      'PAYMENT_STATE_UNKNOWN',
+      'We could not check whether your earlier payment went through. Nothing was changed; try again in a few minutes'
+    );
+  }
+  if (subscriptionEnded(state)) return;
+  if (state!.status !== 'created' || state!.paidCount > 0)
+    throw HttpError.coded(
+      409,
+      'PAYMENT_IN_PROGRESS',
+      'Your earlier payment is still being confirmed. Do not pay again: reload this page in a few minutes, and contact us if nothing has changed'
+    );
+  try {
+    await endRazorpaySubscription(razorpaySubscriptionId);
+  } catch (err) {
+    logger.warn({ err, tenantId }, 'could not close the earlier unpaid checkout');
+    throw HttpError.coded(
+      409,
+      'PAYMENT_STATE_UNKNOWN',
+      'We could not check whether your earlier payment went through. Nothing was changed; try again in a few minutes'
+    );
+  }
+}
 
 export async function subscribe(tenantId: string, input: z.infer<typeof subscribeSchema>, actor: Actor) {
   if (!razorpayConfigured()) throw new HttpError(503, 'Online payment is not set up on this platform yet');
@@ -319,7 +387,16 @@ export async function subscribe(tenantId: string, input: z.infer<typeof subscrib
   const { seats: used } = await usageOf(tenantId);
   if (input.seats < used) throw new HttpError(409, `${used} seats are in use, so at least ${used} are needed`);
 
-  // Claim first: under a per-organisation lock, check the state and mark the row PENDING with no Razorpay id yet.
+  // Everything that can fail without touching an earlier checkout comes first; then the earlier checkout is closed.
+  const [profile, earlier] = await runWithTenant(tenantId, () =>
+    Promise.all([prisma.billingProfile.findUnique({ where: { tenantId } }), prisma.subscription.findUnique({ where: { tenantId } })])
+  );
+  if (!profile) throw new HttpError(409, 'Add your billing details first: they go on the invoice');
+  const razorpayPlanId = await razorpayPlanFor(plan, input.interval);
+  const closedId = earlier?.status === 'PENDING' ? earlier.razorpaySubscriptionId : null;
+  if (closedId) await closeEarlierCheckout(closedId, tenantId);
+
+  // Then claim: under a per-organisation lock, check the state and mark the row PENDING with no Razorpay id yet.
   // A second request meanwhile sees the claim and is refused, so only one creates a Razorpay subscription. The lock
   // is held for these statements only, never across the Razorpay calls.
   const claimData = {
@@ -331,36 +408,28 @@ export async function subscribe(tenantId: string, input: z.infer<typeof subscrib
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
     pastDueSince: null,
+    lastEventAt: null,
   };
-  const previous = await runInTenantTransaction(tenantId, async (tx) => {
+  await runInTenantTransaction(tenantId, async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'billing-subscribe:' + tenantId}))`;
-    const profile = await tx.billingProfile.findUnique({ where: { tenantId } });
-    if (!profile) throw new HttpError(409, 'Add your billing details first: they go on the invoice');
     const existing = await tx.subscription.findUnique({ where: { tenantId } });
     if (existing && (existing.status === 'ACTIVE' || existing.status === 'PAST_DUE'))
       throw new HttpError(409, 'This organisation is already subscribed. Cancel the subscription before choosing another plan');
     if (
       existing &&
       existing.status === 'PENDING' &&
-      !existing.razorpaySubscriptionId &&
-      Date.now() - existing.updatedAt.getTime() < CLAIM_TTL_MS
+      (existing.razorpaySubscriptionId
+        ? existing.razorpaySubscriptionId !== closedId // another request got there first
+        : Date.now() - existing.updatedAt.getTime() < CLAIM_TTL_MS)
     )
       throw new HttpError(409, 'A subscription is already being set up for this organisation. Try again in a minute');
     await tx.subscription.upsert({ where: { tenantId }, create: { tenantId, ...claimData }, update: claimData });
-    return existing;
   });
 
   let created: Awaited<ReturnType<ReturnType<typeof razorpay>['createSubscription']>>;
   try {
-    const planId = await razorpayPlanFor(plan, input.interval);
-    // Starting over replaces an unpaid attempt: close the old Razorpay subscription so paying it later cannot charge
-    // the customer for something our records have dropped.
-    if (previous?.razorpaySubscriptionId && previous.status === 'PENDING')
-      await razorpay()
-        .cancelSubscription(previous.razorpaySubscriptionId, false)
-        .catch((err) => logger.warn({ err, tenantId }, 'could not close the previous unpaid subscription'));
     created = await razorpay().createSubscription({
-      planId,
+      planId: razorpayPlanId,
       quantity: input.seats,
       totalCount: input.interval === 'MONTH' ? 120 : 10,
       notes: { tenantId },
@@ -562,7 +631,11 @@ export async function handleWebhook(
   const secret = config.RAZORPAY_WEBHOOK_SECRET;
   if (!secret) throw new HttpError(503, 'Webhooks are not set up');
   if (!validWebhookSignature(secret, rawBody, signature)) throw new HttpError(400, 'Invalid signature');
-  let body: { event?: unknown; payload?: { subscription?: { entity?: RzpSubscription }; payment?: { entity?: RzpPayment } } } | null;
+  let body: {
+    event?: unknown;
+    created_at?: unknown;
+    payload?: { subscription?: { entity?: RzpSubscription }; payment?: { entity?: RzpPayment } };
+  } | null;
   try {
     body = JSON.parse(rawBody);
   } catch {
@@ -580,6 +653,10 @@ export async function handleWebhook(
   if (!HANDLED_EVENTS.has(type) || !sub?.id || typeof tenantId !== 'string' || !tenantId || tenantId.length > 128)
     return { status: 'ignored' };
 
+  // Razorpay retries failed deliveries, so an event can arrive after a newer one.
+  const createdAt = body?.created_at;
+  const eventAt = typeof createdAt === 'number' && Number.isSafeInteger(createdAt) && createdAt > 0 ? new Date(createdAt * 1000) : null;
+
   const result = await runInTenantTransaction(tenantId, async (tx) => {
     // ON CONFLICT DO NOTHING waits for a concurrent delivery of the same event, so exactly one of them proceeds.
     const { count } = await tx.billingEvent.createMany({ data: [{ id, type }], skipDuplicates: true });
@@ -589,7 +666,7 @@ export async function handleWebhook(
     // It is not remembered as seen, so a delivery that raced ahead of our own records can be evaluated again.
     if (!row || row.razorpaySubscriptionId !== sub.id) {
       await tx.billingEvent.delete({ where: { id } });
-      return { status: 'ignored' as const };
+      return { status: 'ignored' as const, unmatched: true };
     }
     const plan = await tx.plan.findUnique({ where: { id: row.planId } });
     const periodEnd = sub.current_end ? new Date(sub.current_end * 1000) : row.currentPeriodEnd;
@@ -601,15 +678,21 @@ export async function handleWebhook(
     // through still gets its invoice.
     const dead = row.status === 'CANCELLED';
     if (dead && type !== 'subscription.charged') return { status: 'ignored' as const };
+    // The same for an event older than the newest one applied: a late "payment failing" must not undo the successful
+    // charge that followed it. Only the end of a subscription is final whenever the news of it arrives.
+    const ends = type === 'subscription.cancelled' || type === 'subscription.completed';
+    const stale = !ends && !!eventAt && !!row.lastEventAt && eventAt < row.lastEventAt;
+    if (stale && type !== 'subscription.charged') return { status: 'ignored' as const };
+    const seen = eventAt && !(row.lastEventAt && row.lastEventAt > eventAt) ? { lastEventAt: eventAt } : {};
 
     switch (type) {
       case 'subscription.activated':
       case 'subscription.charged':
       case 'subscription.resumed': {
-        if (!dead) {
+        if (!dead && !stale) {
           await tx.subscription.update({
             where: { tenantId },
-            data: { status: 'ACTIVE', seats, currentPeriodEnd: periodEnd, pastDueSince: null },
+            data: { status: 'ACTIVE', seats, currentPeriodEnd: periodEnd, pastDueSince: null, ...seen },
           });
           if (plan) sessions = (await applyPlan(tx, tenantId, plan, seats)) || sessions;
         }
@@ -629,11 +712,22 @@ export async function handleWebhook(
       }
       case 'subscription.pending':
       case 'subscription.halted':
-        await tx.subscription.update({ where: { tenantId }, data: { status: 'PAST_DUE', pastDueSince: row.pastDueSince ?? now } });
+        await tx.subscription.update({
+          where: { tenantId },
+          data: { status: 'PAST_DUE', pastDueSince: row.pastDueSince ?? now, ...seen },
+        });
         break;
       case 'subscription.cancelled':
       case 'subscription.completed':
-        await tx.subscription.update({ where: { tenantId }, data: { status: 'CANCELLED', cancelAtPeriodEnd: false, pastDueSince: null } });
+        // A checkout that was never paid gave the organisation nothing, so closing it takes nothing away.
+        if (row.status === 'PENDING') {
+          await tx.subscription.delete({ where: { tenantId } });
+          break;
+        }
+        await tx.subscription.update({
+          where: { tenantId },
+          data: { status: 'CANCELLED', cancelAtPeriodEnd: false, pastDueSince: null, ...seen },
+        });
         sessions = await lapseTenant(tx, tenantId, now);
         changes.lapsed = sessions;
         break;
@@ -646,10 +740,86 @@ export async function handleWebhook(
     if (result.sessions) invalidateTenantSessions(tenantId);
     await auditBilling(tenantId, 'BILLING_EVENT', { ...result.changes, razorpaySubscriptionId: sub.id });
   }
+  if ('unmatched' in result && type === 'subscription.charged' && validPayment(payment))
+    await recordUnmatchedCharge(tenantId, sub.id, payment);
   return { status: result.status };
 }
 
+/**
+ * Money arrived for a subscription no organisation here has. Nobody gets a plan or an invoice for it, so somebody
+ * has to look: it is logged as an error and entered in the operator's audit trail, and in the organisation's own.
+ */
+async function recordUnmatchedCharge(tenantId: string, razorpaySubscriptionId: string, payment: RzpPayment): Promise<void> {
+  const details = { razorpaySubscriptionId, razorpayPaymentId: payment.id, amountPaise: payment.amount };
+  logger.error(
+    { tenantId, ...details },
+    'a charge arrived for a subscription we do not know: check it at Razorpay and refund it if needed'
+  );
+  try {
+    const known = await basePrisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } });
+    const operator = config.PLATFORM_OPERATOR_TENANT
+      ? await basePrisma.tenant.findUnique({ where: { slug: config.PLATFORM_OPERATOR_TENANT }, select: { id: true } })
+      : null;
+    for (const trail of new Set([known?.id, operator?.id]))
+      if (trail)
+        await runWithTenant(trail, () =>
+          logAuditEvent({
+            tenantId: trail,
+            action: 'BILLING_CHARGE_UNMATCHED',
+            resourceType: 'BILLING',
+            resourceId: tenantId,
+            diffJson: details,
+          })
+        );
+  } catch (err) {
+    logger.warn({ err, tenantId }, 'could not write a billing audit entry');
+  }
+}
+
 // --------------------------------------------------------------------------- operator
+
+/**
+ * Ends an organisation's Razorpay subscription now, for the operator (the organisation may be suspended, so its own
+ * administrators cannot). As when Razorpay reports a cancellation, the organisation becomes read-only; assigning a
+ * plan or making it active opens it again. A checkout that was never paid is just closed.
+ */
+export async function operatorCancelSubscription(tenantId: string, actor: Actor, now = new Date()): Promise<void> {
+  const tenant = await basePrisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, slug: true } });
+  if (!tenant) throw new HttpError(404, 'Organisation not found');
+  const sub = await runWithTenant(tenantId, () => prisma.subscription.findUnique({ where: { tenantId } }));
+  if (!sub || sub.status === 'CANCELLED') throw HttpError.coded(409, 'NO_SUBSCRIPTION', 'This organisation has no subscription to cancel');
+  const razorpaySubscriptionId = sub.razorpaySubscriptionId;
+  if (!razorpaySubscriptionId)
+    throw HttpError.coded(
+      409,
+      'SUBSCRIPTION_NOT_PAID_ONLINE',
+      'This plan was assigned by hand, not paid through Razorpay: remove the plan instead'
+    );
+  try {
+    await endRazorpaySubscription(razorpaySubscriptionId);
+  } catch (err) {
+    logger.warn({ err, tenantId }, 'could not cancel the subscription for the operator');
+    throw HttpError.coded(502, 'PAYMENT_PROVIDER_FAILED', 'Razorpay could not cancel the subscription. Nothing was changed; try again');
+  }
+  // Razorpay's own webhook may get here first; both leave the same state.
+  const lapsed = await runInTenantTransaction(tenantId, async (tx) => {
+    const row = await tx.subscription.findUnique({ where: { tenantId } });
+    if (row?.razorpaySubscriptionId !== razorpaySubscriptionId || row.status === 'CANCELLED') return false;
+    if (row.status === 'PENDING') {
+      await tx.subscription.delete({ where: { tenantId } });
+      return false;
+    }
+    await tx.subscription.update({ where: { tenantId }, data: { status: 'CANCELLED', cancelAtPeriodEnd: false, pastDueSince: null } });
+    return lapseTenant(tx, tenantId, now);
+  });
+  if (lapsed) invalidateTenantSessions(tenantId);
+  await auditBilling(
+    tenantId,
+    'SUBSCRIPTION_CANCELLED_BY_OPERATOR',
+    { tenant: tenant.slug, before: sub.status, razorpaySubscriptionId, lapsed },
+    actor
+  );
+}
 
 export async function assignPlan(tenantId: string, input: { planId: string | null; seats?: number }, actor: Actor) {
   const tenant = await basePrisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, slug: true } });
@@ -664,7 +834,7 @@ export async function assignPlan(tenantId: string, input: { planId: string | nul
   const closeUnpaid = async () => {
     if (!existing?.razorpaySubscriptionId || existing.status !== 'PENDING') return;
     try {
-      await razorpay().cancelSubscription(existing.razorpaySubscriptionId, false);
+      await endRazorpaySubscription(existing.razorpaySubscriptionId);
     } catch (err) {
       logger.warn({ err, tenantId }, 'could not close the unpaid subscription before assigning a plan');
       throw new HttpError(502, 'The open Razorpay checkout of this organisation could not be closed. Nothing was changed; try again');
@@ -697,6 +867,7 @@ export async function assignPlan(tenantId: string, input: { planId: string | nul
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
     pastDueSince: null,
+    lastEventAt: null,
   };
   await closeUnpaid();
   const reopened = await runInTenantTransaction(tenantId, async (tx) => {
@@ -716,7 +887,10 @@ export async function assignPlan(tenantId: string, input: { planId: string | nul
  */
 export async function runBillingJob(now = new Date()): Promise<number> {
   const notOperator = config.PLATFORM_OPERATOR_TENANT ? { NOT: { slug: config.PLATFORM_OPERATOR_TENANT } } : {};
-  const tenants = await basePrisma.tenant.findMany({ where: { status: 'ACTIVE', ...notOperator }, select: { id: true, slug: true } });
+  const tenants = await basePrisma.tenant.findMany({
+    where: { status: 'ACTIVE', ...notOperator },
+    select: { id: true, slug: true, name: true, customDomain: true },
+  });
   const cutoff = new Date(now.getTime() - config.BILLING_GRACE_DAYS * DAY_MS);
   let lapsed = 0;
   for (const t of tenants) {
@@ -734,6 +908,12 @@ export async function runBillingJob(now = new Date()): Promise<number> {
         pastDueSince: overdue.pastDueSince,
         graceDays: config.BILLING_GRACE_DAYS,
       });
+      const until = new Date(now.getTime() + config.ORG_TRIAL_GRACE_DAYS * DAY_MS);
+      await mailAdmins(
+        t,
+        `${t.name} is read-only: a payment is overdue`,
+        `The payment for the subscription of ${t.name} has been failing for more than ${config.BILLING_GRACE_DAYS} days. Everyone can still sign in and see their courses, records and certificates, and take their data out, but nothing can be changed.\n\nPay under Billing in the admin area to open it again. Without a payment the organisation will be suspended on ${until.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}.`
+      );
     } catch (err) {
       logger.error({ err, tenantId: t.id }, 'billing job failed for an organisation');
     }

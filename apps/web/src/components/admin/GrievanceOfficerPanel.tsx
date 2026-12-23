@@ -21,11 +21,11 @@ interface Officer {
 /**
  * The grievance officer shown on the public privacy notice (DPDP Act s.8(10)), with the number of days the
  * organisation commits to answer. Backed by /api/v1/privacy/grievance-officer. Clearing name and e-mail removes
- * the officer from the notice.
+ * the officer from the notice. The form stays closed until the current values are loaded: saving replaces them all.
  */
 export const GrievanceOfficerPanel: React.FC = () => {
   const t = useT();
-  const cur = useApiData<{ data: Officer }>('/api/v1/privacy/grievance-officer');
+  const cur = useApiData<{ data: Officer }>('/api/v1/privacy/grievance-officer/settings');
   const { busy, error, run, clearError } = useAction();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -50,6 +50,7 @@ export const GrievanceOfficerPanel: React.FC = () => {
     clearError();
   };
 
+  const loaded = !!cur.data;
   const n = name.trim();
   const e = email.trim();
   const daysNum = days.trim() === '' ? null : Number(days);
@@ -88,7 +89,7 @@ export const GrievanceOfficerPanel: React.FC = () => {
       {done && <Banner kind="ok">{done === 'named' ? t('comply.go.savedNamed') : t('comply.go.savedNone')}</Banner>}
 
       <form onSubmit={save} className="space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <fieldset disabled={!loaded} className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <label className="space-y-1 text-[11px] text-ink-muted">
             {t('comply.go.name')}
             <input className={input} value={name} maxLength={120} onChange={(ev) => touch(setName)(ev.target.value)} />
@@ -122,7 +123,7 @@ export const GrievanceOfficerPanel: React.FC = () => {
               onChange={(ev) => touch(setAddress)(ev.target.value)}
             />
           </label>
-        </div>
+        </fieldset>
         {!pairOk && (
           <p className="text-[11px] text-accent" role="status">
             {t('comply.go.pair')}
@@ -139,7 +140,7 @@ export const GrievanceOfficerPanel: React.FC = () => {
           </p>
         )}
         <div className="flex gap-2">
-          <button className={primaryBtn} disabled={busy || !valid}>
+          <button className={primaryBtn} disabled={busy || !loaded || !valid}>
             {busy ? t('comply.go.saving') : t('comply.go.save')}
           </button>
           <button type="button" className={ghostBtn} disabled={busy} onClick={() => cur.reload()}>

@@ -1,10 +1,10 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { AuthCard, buttonClass } from '@/components/AuthCard';
 import { Banner } from '@/components/admin/IdentityPanels';
+import { useUrlToken } from '@/hooks/useUrlToken';
 import { RichText, useLocale } from '@/lib/i18n';
 
 interface Info {
@@ -15,13 +15,14 @@ interface Info {
 
 function WithdrawConsent() {
   const { t, locale } = useLocale();
-  const token = useSearchParams().get('token') ?? '';
+  const { token, forget } = useUrlToken('guardian-withdraw');
   const [info, setInfo] = useState<Info | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'done' | 'error'>('loading');
   const [message, setMessage] = useState<{ key: 'incomplete' | 'checkFailed' | 'saveFailed' } | { text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (token === null) return;
     if (!token) {
       setState('error');
       setMessage({ key: 'incomplete' });
@@ -44,6 +45,7 @@ function WithdrawConsent() {
     setMessage(null);
     try {
       await api.post('/api/v1/privacy/guardian-consent/withdraw', { token });
+      forget();
       setState('done');
     } catch (err) {
       setMessage(err instanceof ApiError ? { text: err.message } : { key: 'saveFailed' });
@@ -92,9 +94,5 @@ function WithdrawConsent() {
 }
 
 export default function WithdrawConsentPage() {
-  return (
-    <Suspense fallback={null}>
-      <WithdrawConsent />
-    </Suspense>
-  );
+  return <WithdrawConsent />;
 }

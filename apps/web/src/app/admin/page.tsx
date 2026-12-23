@@ -7,6 +7,7 @@ import { useBranding } from '@/context/BrandingContext';
 import { useAuth } from '@/context/AuthContext';
 import { useApiData } from '@/hooks/useApiData';
 import { SamlPanel, ScimPanel, SsoPanel } from '@/components/admin/IdentityPanels';
+import { Banner } from '@/components/admin/identity/Banner';
 import { FeaturesPanel, UsagePanel, WebhooksPanel, type Usage } from '@/components/admin/PlatformPanels';
 import { BrandingPanel, CampusPanel, CompliancePanel, TermsPanel } from '@/components/admin/OrgPanels';
 import { CustomDomainPanel } from '@/components/admin/CustomDomainPanel';
@@ -46,6 +47,8 @@ export default function AdminDashboard() {
   // grades) and announcements reached from a notification, read-only.
   const [open, setOpen] = useState<{ tool: 'gradebook' | 'announcements'; courseId: string | null } | null>(null);
   const [coursesVersion, setCoursesVersion] = useState(0);
+  // Bumped when the subscription is cancelled or kept, so the billing notice reloads.
+  const [billingVersion, setBillingVersion] = useState(0);
   // Bumped when the deletion is scheduled or cancelled, so the banner reloads.
   const [offboardingVersion, setOffboardingVersion] = useState(0);
   const show = (tool: 'gradebook' | 'announcements', courseId: string | null = null) => setOpen({ tool, courseId });
@@ -63,6 +66,13 @@ export default function AdminDashboard() {
   const usage = useApiData<{ data: Usage }>('/api/v1/admin/usage');
   const features = useApiData<{ data: Record<string, boolean> }>('/api/v1/admin/features');
   const flags = features.data?.data ?? {};
+  // Until the plan's features are known, nothing may claim that one is missing.
+  const featuresKnown = !!features.data;
+  const featuresPending = features.error ? (
+    <Banner kind="error">{features.error}</Banner>
+  ) : (
+    <p className="text-xs text-ink-subtle">{t('common.loading')}</p>
+  );
   const seats = usage.data?.data.seats;
 
   React.useEffect(() => {
@@ -83,9 +93,9 @@ export default function AdminDashboard() {
     <AppShell area="admin" activeKey={activeTab} onNavigate={handleNavigateTab} actions={{ lrs: () => setShowLrsStream(true) }}>
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:p-6 md:p-8 space-y-8">
         <TrialBanner onOpenBilling={() => setActiveTab('billing')} />
-        <BillingBanner onOpenBilling={() => setActiveTab('billing')} />
+        <BillingBanner key={`billing-${billingVersion}`} onOpenBilling={() => setActiveTab('billing')} />
         <DeletionBanner
-          key={offboardingVersion}
+          key={`offboarding-${offboardingVersion}`}
           onManage={() => {
             setActiveTab('platform');
             setTimeout(() => document.getElementById('admin-offboarding')?.scrollIntoView({ behavior: 'smooth' }), 50);
@@ -157,15 +167,15 @@ export default function AdminDashboard() {
               },
               {
                 label: t('people.admin.sso'),
-                value: flags.sso ? t('people.admin.ssoAvailable') : t('people.admin.ssoNotInPlan'),
-                sub: flags.scim ? t('people.admin.scimOn') : t('people.admin.scimOff'),
+                value: !featuresKnown ? '…' : flags.sso ? t('people.admin.ssoAvailable') : t('people.admin.ssoNotInPlan'),
+                sub: !featuresKnown ? '' : flags.scim ? t('people.admin.scimOn') : t('people.admin.scimOff'),
                 icon: Key,
                 color: 'text-accent',
               },
               {
                 label: t('people.admin.integrations'),
-                value: flags.webhooks ? t('people.admin.webhooksOn') : t('people.admin.webhooksOff'),
-                sub: flags.lti13 ? t('people.admin.lti13On') : t('people.admin.lti13Off'),
+                value: !featuresKnown ? '…' : flags.webhooks ? t('people.admin.webhooksOn') : t('people.admin.webhooksOff'),
+                sub: !featuresKnown ? '' : flags.lti13 ? t('people.admin.lti13On') : t('people.admin.lti13Off'),
                 icon: Terminal,
                 color: 'text-orchid',
               },
@@ -263,13 +273,13 @@ export default function AdminDashboard() {
           <div id="admin-sso" className="space-y-6 scroll-mt-20">
             <div id="sso" className="scroll-mt-20" />
             <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
-              <SsoPanel available={!!flags.sso} />
+              {featuresKnown ? <SsoPanel available={!!flags.sso} /> : featuresPending}
             </div>
             <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
-              <SamlPanel available={!!flags.sso} />
+              {featuresKnown ? <SamlPanel available={!!flags.sso} /> : featuresPending}
             </div>
             <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
-              <ScimPanel available={!!flags.scim} />
+              {featuresKnown ? <ScimPanel available={!!flags.scim} /> : featuresPending}
             </div>
           </div>
         )}
@@ -290,7 +300,7 @@ export default function AdminDashboard() {
               <AiSettingsPanel />
             </div>
             <div className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl">
-              <WebhooksPanel available={!!flags.webhooks} />
+              {featuresKnown ? <WebhooksPanel available={!!flags.webhooks} /> : featuresPending}
             </div>
           </div>
         )}
@@ -298,7 +308,7 @@ export default function AdminDashboard() {
         {activeTab === 'billing' && (
           <div id="admin-billing" className="bg-surface border border-line rounded-3xl p-4 sm:p-6 shadow-xl scroll-mt-20">
             <div id="billing" className="scroll-mt-20" />
-            <BillingPanel />
+            <BillingPanel onChanged={() => setBillingVersion((v) => v + 1)} />
           </div>
         )}
 

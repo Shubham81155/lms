@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, KeyRound, PlugZap, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction, useApiData } from '@/hooks/useApiData';
@@ -53,8 +53,16 @@ export const AiSettingsPanel: React.FC = () => {
   const [saved, setSaved] = useState<'saved' | 'removed' | null>(null);
   const [test, setTest] = useState<TestResult | null>(null);
 
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  // Set while the key alone is removed: the reload must not discard other edits in the form.
+  const keepForm = useRef(false);
+
   useEffect(() => {
     if (!s) return;
+    if (keepForm.current) {
+      keepForm.current = false;
+      return;
+    }
     setProvider(s.provider ?? s.platformDefault?.provider ?? 'ANTHROPIC');
     setModel(s.model ?? '');
     setEnabled(s.enabled);
@@ -86,6 +94,8 @@ export const AiSettingsPanel: React.FC = () => {
       await api.put('/api/v1/ai/settings', { provider: s.provider, model: s.model ?? '', enabled: s.enabled, apiKey: null });
       setSaved('removed');
       setTest(null);
+      setConfirmRemove(false);
+      keepForm.current = true;
       await reload();
     });
 
@@ -224,10 +234,21 @@ export const AiSettingsPanel: React.FC = () => {
             <button type="submit" className={primaryBtn} disabled={busy}>
               {busy ? t('orgadm.saving') : t('orgadm.ai.save')}
             </button>
-            {s.hasKey && (
-              <button type="button" className={ghostBtn} onClick={removeKey} disabled={busy}>
+            {s.hasKey && !confirmRemove && (
+              <button type="button" className={ghostBtn} onClick={() => setConfirmRemove(true)} disabled={busy}>
                 {t('orgadm.ai.removeKey')}
               </button>
+            )}
+            {s.hasKey && confirmRemove && (
+              <span className="flex flex-wrap items-center gap-2 text-[11px] text-danger">
+                {t('orgadm.ai.removeAsk')}
+                <button type="button" className={`${ghostBtn} text-danger`} onClick={removeKey} disabled={busy}>
+                  {t('orgadm.ai.removeConfirm')}
+                </button>
+                <button type="button" className={ghostBtn} onClick={() => setConfirmRemove(false)} disabled={busy}>
+                  {t('orgadm.cancel')}
+                </button>
+              </span>
             )}
             {s.updatedAt && (
               <span className="text-[11px] text-ink-subtle">

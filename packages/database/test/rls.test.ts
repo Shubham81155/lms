@@ -189,6 +189,16 @@ describe('row-level security', () => {
     expect(seen.map((c) => c.id)).toEqual(['c-b']);
   });
 
+  it('refuses a row that points at another organisation course, whoever writes it', async () => {
+    const quiz = (tenantId: string, courseId: string) => ({ data: { tenantId, courseId, title: 'q' } });
+    await expect(asTenant(A, () => app.prisma.quiz.create(quiz(A, 'c-b')))).rejects.toThrow();
+    // Even a role that sees every row.
+    await expect(admin.quiz.create(quiz(A, 'c-b'))).rejects.toThrow();
+    const own = await asTenant(A, () => app.prisma.quiz.create(quiz(A, 'c-a')));
+    await expect(asTenant(A, () => app.prisma.quiz.update({ where: { id: own.id }, data: { courseId: 'c-b' } }))).rejects.toThrow();
+    await admin.quiz.delete({ where: { id: own.id } });
+  });
+
   it('leaves tenant lookup (login) available without a tenant context', async () => {
     const tenant = await app.prisma.tenant.findFirst({ where: { slug: 'a' } });
     expect(tenant?.id).toBe(A);

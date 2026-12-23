@@ -2,6 +2,10 @@
 export const operatorEn = {
   // Shared
   'operator.cancel': 'Cancel',
+  'operator.team.invited': 'Invitation sent to {email}.',
+  'operator.team.inviteFailed': '{email} was added, but the invitation e-mail could not be sent. Resend it once mail works.',
+  'operator.team.noMail':
+    '{email} was added, but this server cannot send e-mail, so they were not told. Configure mail (SMTP_URL) and resend the invitation.',
   'operator.status.ACTIVE': 'active',
   'operator.status.TRIAL': 'trial',
   'operator.status.SUSPENDED': 'suspended',
@@ -37,6 +41,7 @@ export const operatorEn = {
   'operator.trialDays.label': 'Start as trial (days)',
   'operator.trialDays.invalid': 'A whole number of days, 0 to 365.',
   'operator.trialDays.zero': '0: starts as a paid (active) organisation.',
+  'operator.trialDays.default': 'Blank: the platform default applies.',
   'operator.trialDays.endsOn': 'Trial ends {date}.',
   'operator.trial.endsOn': 'Trial ends {date}',
   'operator.trial.endedReadOnly': 'Trial ended · read-only',
@@ -114,6 +119,12 @@ export const operatorEn = {
   'operator.orgs.planAria': 'Plan for {name}',
   'operator.orgs.seatAria': 'Seat quota for {name}',
   'operator.orgs.set': 'Set',
+  'operator.orgs.noLimitAria': 'Remove the seat limit of {name}?',
+  'operator.orgs.noLimitBody': 'With no number there is no seat limit: this organisation can add any number of people.',
+  'operator.orgs.noLimitButton': 'Remove limit',
+  'operator.orgs.tierAria': 'Change the plan of {name}?',
+  'operator.orgs.tierBody': 'Changes the plan from {from} to {to}. Its features change straight away.',
+  'operator.orgs.tierSave': 'Change plan',
   'operator.orgs.featureSet': 'Set for this organisation',
   'operator.orgs.featureDefault': 'Plan default. Click to override.',
   'operator.orgs.featureAria': '{feature} for {name}',
@@ -135,6 +146,9 @@ export const operatorEn = {
   'operator.orgs.legend': 'Outlined features are set for that organisation (↺ returns them to the plan default); the rest follow its plan.',
   'operator.orgs.msg.suspended': '"{name}" is suspended: nobody there can sign in until you reactivate it.',
   'operator.orgs.msg.active': '"{name}" is active again.',
+  'operator.orgs.msg.seats': '“{name}” now has {count} seats.',
+  'operator.orgs.msg.seatsUnlimited': '“{name}” has no seat limit now.',
+  'operator.orgs.msg.tier': '“{name}” is now on {plan}.',
   'operator.orgs.msg.created': '"{name}" is created. {invite}',
   'operator.orgs.msg.createdPending': '{domain} works once verified: open Domain for its TXT record.',
 

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { useRouter, usePathname } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { api, ApiError } from '@/lib/api';
+import { useT } from '@/lib/i18n';
 import { invalidateApiCache } from '@/hooks/useApiData';
 import { clearDrafts } from '@/lib/quiz';
 import { PUBLIC_PATHS, canView, homeFor, type Role } from '@/lib/roles';
@@ -51,6 +52,7 @@ interface AuthContextType {
   ) => Promise<{ success: boolean; targetRoute?: string; error?: string; mfaRequired?: boolean }>;
   /** Signs in with a passkey; the browser offers those it holds for this address. */
   loginWithPasskey: (rememberMe?: boolean) => Promise<{ success: boolean; targetRoute?: string; error?: string; cancelled?: boolean }>;
+  /** Signs out. When the server cannot be told, the person stays signed in and sees a message. */
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   updateUserSession: (patch: Partial<UserSession>) => void;
@@ -84,6 +86,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
+  const t = useT();
+  const [signOutFailed, setSignOutFailed] = useState(false);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -177,19 +181,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const logout = useCallback(async () => {
+    setSignOutFailed(false);
     try {
       await api.post('/api/v1/auth/logout');
-    } finally {
-      invalidateApiCache();
-      clearDrafts();
-      setUser(null);
-      router.push('/login');
+    } catch (err) {
+      // 401: the session is already over. Anything else may have left the cookie valid, and showing the sign-in
+      // page then would leave the account open to the next person at this computer.
+      if (!(err instanceof ApiError && err.status === 401)) {
+        setSignOutFailed(true);
+        return;
+      }
     }
+    invalidateApiCache();
+    clearDrafts();
+    setUser(null);
+    router.push('/login');
   }, [router]);
 
   return (
     <AuthContext.Provider value={{ user, isLoading, login, loginWithPasskey, logout, refreshUser, updateUserSession }}>
       {children}
+      {signOutFailed && (
+        <div
+          role="alert"
+          className="fixed inset-x-4 bottom-4 z-[100] mx-auto flex max-w-md items-start justify-between gap-3 rounded-2xl border border-danger/40 bg-surface p-4 text-xs font-semibold text-danger shadow-2xl"
+        >
+          <span>{t('common.signOutFailed')}</span>
+          <button
+            type="button"
+            onClick={() => setSignOutFailed(false)}
+            className="shrink-0 text-ink-muted underline underline-offset-2 hover:text-ink"
+          >
+            {t('common.close')}
+          </button>
+        </div>
+      )}
     </AuthContext.Provider>
   );
 };

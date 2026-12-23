@@ -49,7 +49,7 @@ export const CourseRoster: React.FC<{
   const t = useT();
   const { user } = useAuth();
   const { courses, isLoading: coursesLoading } = useStaffCourses();
-  // Administrators and the assigned instructor manage enrolment; assistants can only look.
+  // Administrators and the assigned instructor manage enrolment and record results; assistants can only look.
   const canManage = user?.role === 'INSTRUCTOR' || user?.role === 'TENANT_ADMIN' || user?.role === 'SUPER_ADMIN';
   const [enrollEmail, setEnrollEmail] = useState('');
   const [removing, setRemoving] = useState<string | null>(null);
@@ -268,7 +268,7 @@ export const CourseRoster: React.FC<{
                             {row.certificate.certificateNumber}
                           </span>
                         )}
-                        {open && !asking && (
+                        {open && canManage && !asking && (
                           <button
                             onClick={() => {
                               setConfirming(row.id);
@@ -311,7 +311,7 @@ export const CourseRoster: React.FC<{
                       </div>
                     )}
 
-                    {open && asking && (
+                    {open && canManage && asking && (
                       <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-brand/40 bg-brand/10 px-3 py-2.5 text-xs">
                         <span className="text-ink">{t('teach.roster.completeConfirm', { name })}</span>
                         <label className="flex items-center gap-1.5 text-ink-muted">
@@ -332,6 +332,7 @@ export const CourseRoster: React.FC<{
                             {t('teach.roster.below', { passing: `${t.number(passing)}%` })}
                           </span>
                         )}
+                        <span className="w-full text-[11px] text-ink-subtle">{t('teach.roster.gradebookHint')}</span>
                         <button
                           onClick={() => complete(row)}
                           disabled={busy || gradeInvalid}

@@ -314,6 +314,12 @@ export async function restoreVersion(tenantId: string, courseId: string, version
       );
       const snapLessonIds = new Set(snap.modules.flatMap((m) => m.lessons.map((l) => l.id)));
       const validPackages = new Set((await tx.scormPackage.findMany({ where: { courseId }, select: { id: true } })).map((p) => p.id));
+      // Lessons of a course copied before copies got their own packages play the original course's.
+      for (const l of await tx.lesson.findMany({
+        where: { module: { courseId }, scormPackageId: { not: null } },
+        select: { scormPackageId: true },
+      }))
+        validPackages.add(l.scormPackageId!);
       // Ids that belong to some other course must not be reused.
       const foreignModules = new Set(
         (

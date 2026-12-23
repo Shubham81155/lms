@@ -70,6 +70,9 @@ beforeAll(async () => {
     async cancelScheduledChanges(id) {
       calls.push(`resume:${id}`);
     },
+    async fetchSubscription() {
+      return { status: 'created', paidCount: 0 };
+    },
   });
 }, 240_000);
 
@@ -147,7 +150,7 @@ describe('GST and numbering', () => {
     expect(invoiceLib.financialYear(new Date('2026-03-31T10:00:00Z'))).toBe('2025-26');
     expect(invoiceLib.financialYear(new Date('2026-03-31T19:00:00Z'))).toBe('2026-27'); // already 1 April in India
     expect(invoiceLib.financialYear(new Date('2026-10-20T00:00:00Z'))).toBe('2026-27');
-    expect(invoiceLib.formatInvoiceNumber('2026-27', 1)).toBe('INV/2026-27/000001');
+    expect(invoiceLib.formatInvoiceNumber('2026-27', 1)).toBe('INV/26-27/000001');
   });
 
   it('allocates distinct, gapless numbers under concurrency', async () => {
@@ -231,9 +234,9 @@ describe('subscribing, paying, invoices', () => {
     expect(await admin.invoice.count({ where: { tenantId: 't-a' } })).toBe(1);
 
     const inv = await admin.invoice.findFirstOrThrow({ where: { tenantId: 't-a' } });
-    expect(inv.number).toMatch(/^INV\/\d{4}-\d{2}\/000001$/);
+    expect(inv.number).toMatch(/^INV\/\d{2}-\d{2}\/000001$/);
     expect(inv).toMatchObject({ totalPaise: 1_499_500, igstPaise: 0, status: 'PAID' });
-    expect(Math.abs(inv.cgstPaise - inv.sgstPaise)).toBeLessThanOrEqual(1);
+    expect(inv.cgstPaise).toBe(inv.sgstPaise);
     expect(inv.taxablePaise + inv.cgstPaise + inv.sgstPaise).toBe(1_499_500);
 
     await webhook('subscription.charged', 't-a', { payment: { id: 'pay_2', amount: 1_499_500 } });

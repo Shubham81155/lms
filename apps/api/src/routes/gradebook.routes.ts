@@ -7,8 +7,8 @@ import { authenticateJWT, tenantIdOf } from '../middleware/auth';
 import { HttpError, route } from '../lib/http';
 import { idSchema, parseBody } from '../lib/validate';
 import { isAdminRole, requireContentAccess, requireCourseEditor, requireCourseStaff } from '../lib/access';
-import { notify } from '../lib/notify';
-import { autoComplete } from '../lib/completion';
+import { notify, notifyMany } from '../lib/notify';
+import { applyApprovedGrades } from '../lib/completion';
 import { csvRow } from '../lib/csv';
 import { CurveMethod, ItemScore, applyCurve, computeRawGrade, letterFor, weightsValid } from '../lib/gradebook';
 
@@ -476,8 +476,8 @@ const adminOnly = (req: Request) => {
 
 /**
  * POST /courses/:courseId/gradebook/approve
- * An administrator other than the submitter releases the grades: writes Enrollment.finalGrade and
- * notifies each learner. Two-person rule: you cannot approve what you submitted.
+ * An administrator other than the submitter releases the grades: writes Enrollment.finalGrade, notifies each
+ * learner, and brings enrollments and certificates in line (lib/completion applyApprovedGrades). Two-person rule: you cannot approve what you submitted.
  */
 router.post(
   '/courses/:courseId/gradebook/approve',
@@ -492,29 +492,23 @@ router.post(
       throw new HttpError(403, 'Forbidden: grades you submitted must be approved by a different administrator');
     }
     const now = new Date();
-    for (const g of submitted) {
-      await prisma.courseGrade.update({ where: { id: g.id }, data: { status: 'APPROVED', approvedById: req.user!.id, approvedAt: now } });
-      await prisma.enrollment.updateMany({
-        where: { courseId: access.course.id, userId: g.userId },
-        data: { finalGrade: g.curvedPercent },
-      });
-    }
-    await Promise.all(
-      submitted.map((g) =>
-        notify({
-          tenantId,
-          userId: g.userId,
-          category: 'GRADE',
-          title: 'Your final grade is available',
-          body: `Final grade: ${g.curvedPercent}% (${g.letter})`,
-          link: `/courses/${access.course.id}/gradebook`,
-        })
-      )
-    );
+    await prisma.courseGrade.updateMany({
+      where: { id: { in: submitted.map((g) => g.id) }, status: 'SUBMITTED' },
+      data: { status: 'APPROVED', approvedById: req.user!.id, approvedAt: now },
+    });
     // Learners who have also finished every lesson and pass complete the course now.
-    let completed = 0;
-    for (const g of submitted) if ((await autoComplete(access.course.id, g.userId)) === 'COMPLETED') completed++;
-    await audit(req, 'GRADEBOOK_APPROVED', access.course.id, { count: submitted.length, completed });
+    const { completed, withdrawn } = await applyApprovedGrades(access.course.id, submitted);
+    await notifyMany(
+      submitted.map((g) => ({
+        tenantId,
+        userId: g.userId,
+        category: 'GRADE',
+        title: 'Your final grade is available',
+        body: `Final grade: ${g.curvedPercent}% (${g.letter})`,
+        link: `/courses/${access.course.id}/gradebook`,
+      }))
+    );
+    await audit(req, 'GRADEBOOK_APPROVED', access.course.id, { count: submitted.length, completed, completionsWithdrawn: withdrawn });
     return res.json({ data: { approved: submitted.length, completed } });
   })
 );

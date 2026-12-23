@@ -137,6 +137,7 @@ export const teachEn = {
   'teach.roster.finalGrade': 'Final grade (optional)',
   'teach.roster.finalGradeAria': 'Final grade for {name}',
   'teach.roster.below': 'Below {passing} is recorded as not passed.',
+  'teach.roster.gradebookHint': 'If the course has a gradebook, leave the grade empty: the approved course grade is used.',
   'teach.roster.confirm': 'Confirm',
   'teach.roster.confirmAria': 'Confirm completion for {name}',
   'teach.roster.saving': 'Saving…',
