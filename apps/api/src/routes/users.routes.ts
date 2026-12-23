@@ -12,6 +12,7 @@ import { takesSeat, withSeat } from '../lib/features';
 import { sendInvitation } from '../lib/invitations';
 import { dispatchWebhook } from '../lib/webhooks';
 import { parseCsv } from '../lib/csv';
+import { isSupportAccount, SUPPORT_NO_CREDENTIALS_MESSAGE, SUPPORT_USER_EMAIL } from '../lib/support-access';
 import { PASSWORDLESS_MESSAGE, mayResetPasswordOf, setPasswordAndRevokeSessions } from '../lib/account-password';
 import { createReadStream } from 'fs';
 import { rm } from 'fs/promises';
@@ -303,7 +304,9 @@ router.post(
     const toCreate = rows.filter((r) => r.status === 'CREATE');
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { seatQuota: true } });
     if (tenant?.seatQuota != null && toCreate.length > 0) {
-      const used = await prisma.user.count({ where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } } });
+      const used = await prisma.user.count({
+        where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] }, email: { not: SUPPORT_USER_EMAIL } },
+      });
       if (used + toCreate.length > tenant.seatQuota) {
         throw new HttpError(
           409,
@@ -486,6 +489,13 @@ router.patch(
       const touchesSuperAdmin = existing.role === 'SUPER_ADMIN' || input.role === 'SUPER_ADMIN';
       if (touchesSuperAdmin && actor.role !== 'SUPER_ADMIN') {
         throw new HttpError(403, 'Only a super administrator can grant or change the super administrator role');
+      }
+      if (input.status === 'INVITED' && existing.status !== 'INVITED') {
+        // Someone who has had an account could no longer sign in, nor reset the password, as an invited person.
+        const used = await prisma.user.count({
+          where: { id, OR: [{ status: 'ACTIVE' }, { passwordHash: { not: null } }, { lastLoginAt: { not: null } }] },
+        });
+        if (used) throw HttpError.coded(409, 'USER_ALREADY_JOINED', 'This person already has an account; suspend it instead');
       }
       if (input.role !== undefined) data.role = input.role;
       if (input.status !== undefined) {
@@ -688,6 +698,7 @@ router.post(
       select: { id: true, email: true, role: true, passwordHash: true, status: true },
     });
     if (!target) throw new HttpError(404, 'User not found');
+    if (isSupportAccount(target.email)) throw HttpError.coded(403, 'SUPPORT_NO_CREDENTIALS', SUPPORT_NO_CREDENTIALS_MESSAGE);
 
     if (isSelf) {
       if (!target.passwordHash) throw new HttpError(409, PASSWORDLESS_MESSAGE);
@@ -761,11 +772,17 @@ router.get(
             passingGradePercent: true,
           },
         },
-        certificate: { select: { id: true, certificateNumber: true, issuedAt: true, pdfUrl: true } },
+        certificate: { select: { id: true, certificateNumber: true, issuedAt: true, pdfUrl: true, revokedAt: true } },
       },
     });
 
-    return res.status(200).json({ user, data: enrollments });
+    // A revoked certificate is no longer shown as held.
+    const data = enrollments.map(({ certificate: c, ...e }) => {
+      if (!c || c.revokedAt) return { ...e, certificate: null };
+      const { revokedAt: _revokedAt, ...certificate } = c;
+      return { ...e, certificate };
+    });
+    return res.status(200).json({ user, data });
   })
 );
 

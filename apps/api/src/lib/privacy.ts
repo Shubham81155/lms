@@ -1,4 +1,5 @@
-import type { Prisma } from '@enterprise-lms/database';
+import { SUPPORT_USER_EMAIL } from './support-access';
+import { Prisma } from '@enterprise-lms/database';
 import { prisma } from './prisma';
 import { eraseUploadsOf } from './stored-files';
 import { revokeSessions } from './session';
@@ -11,10 +12,34 @@ import { consentHistory } from './consent';
 // time (retained under the legal-obligation / legitimate-interest exceptions). The consent history (ConsentRecord)
 // is kept too, as the organisation's evidence of what the person agreed to and withdrew (DPDP Act s.6, GDPR Art.
 // 7(1)): it holds no contact details, only the anonymised user id, the purpose wording and the dates. A minor's
-// guardian address is removed.
+// guardian address is removed. Uploaded files whose bytes could not be removed keep their record, and the daily
+// data-request job tries them again (retryErasedUploads).
 
 export const ERASED_NAME = 'Erased';
 export const erasedEmail = (userId: string) => `erased-${userId}@erased.invalid`;
+
+/** Written over free text that cannot be null. */
+const REMOVED = '[removed]';
+
+const asObject = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? { ...v } : {});
+
+/**
+ * A quiz attempt's stored answers as the export may show them: always the person's own answers, and the marks per
+ * question only when the quiz's review policy shows them on the learner's review screen. Who marked it is left out,
+ * and the correct answers are never part of a personal export.
+ */
+export function exportableAnswers(answersJson: unknown, reviewPolicy: string): Record<string, unknown> {
+  const { submittedAnswers, grading, expired } = asObject(answersJson);
+  const marks = Object.entries(asObject(grading)).map(([questionId, g]) => {
+    const { awardedPoints, maxPoints, isCorrect, needsManualGrading } = asObject(g);
+    return [questionId, { awardedPoints, maxPoints, isCorrect, needsManualGrading }] as const;
+  });
+  return {
+    submittedAnswers: submittedAnswers ?? {},
+    ...(expired ? { expired: true } : {}),
+    ...(reviewPolicy !== 'SCORE_ONLY' && marks.length ? { grading: Object.fromEntries(marks) } : {}),
+  };
+}
 
 export async function buildUserExport(userId: string, tenantId: string) {
   const user = await prisma.user.findFirst({
@@ -55,6 +80,16 @@ export async function buildUserExport(userId: string, tenantId: string) {
     guardians,
     scorm,
     consents,
+    passkeys,
+    uploads,
+    lessonProgress,
+    extensions,
+    dataRequests,
+    forumVotes,
+    forumFlags,
+    teaching,
+    announcements,
+    guardianRequests,
   ] = await Promise.all([
     prisma.enrollment.findMany({
       where: { userId, tenantId },
@@ -65,7 +100,7 @@ export async function buildUserExport(userId: string, tenantId: string) {
         finalGrade: true,
         enrolledAt: true,
         completedAt: true,
-        certificate: { select: { certificateNumber: true, issuedAt: true, expiresAt: true } },
+        certificate: { select: { certificateNumber: true, issuedAt: true, expiresAt: true, revokedAt: true } },
       },
     }),
     prisma.quizSubmission.findMany({
@@ -78,7 +113,9 @@ export async function buildUserExport(userId: string, tenantId: string) {
         maxScore: true,
         passed: true,
         submittedAt: true,
+        startedAt: true,
         answersJson: true,
+        quiz: { select: { reviewPolicy: true } },
         proctoringLogs: { select: { eventType: true, severity: true, timestamp: true } },
       },
     }),
@@ -91,7 +128,9 @@ export async function buildUserExport(userId: string, tenantId: string) {
         submissionText: true,
         grade: true,
         feedback: true,
+        rubricScoresJson: true,
         plagiarismScore: true,
+        isLate: true,
         submittedAt: true,
         gradedAt: true,
         appeal: { select: { reason: true, status: true, response: true, createdAt: true } },
@@ -112,7 +151,8 @@ export async function buildUserExport(userId: string, tenantId: string) {
     }),
     prisma.forumPost.findMany({ where: { authorId: userId, tenantId }, select: { id: true, threadId: true, body: true, createdAt: true } }),
     prisma.courseGrade.findMany({
-      where: { userId, tenantId },
+      // A grade that is not approved yet is not the person's grade: they do not see it in the app either.
+      where: { userId, tenantId, status: 'APPROVED' },
       select: { courseId: true, rawPercent: true, curvedPercent: true, letter: true, status: true, updatedAt: true },
     }),
     prisma.liveAttendance.findMany({ where: { userId, tenantId } }),
@@ -132,6 +172,38 @@ export async function buildUserExport(userId: string, tenantId: string) {
       select: { packageId: true, status: true, scorePercent: true, completedAt: true, cmiJson: true, updatedAt: true },
     }),
     consentHistory(tenantId, userId),
+    prisma.passkey.findMany({
+      where: { userId, tenantId },
+      select: { name: true, createdAt: true, lastUsedAt: true, backedUp: true },
+    }),
+    prisma.storedFile.findMany({
+      where: { ownerId: userId, tenantId },
+      select: { id: true, purpose: true, courseId: true, filename: true, contentType: true, sizeBytes: true, createdAt: true },
+    }),
+    prisma.lessonProgress.findMany({ where: { userId, tenantId }, select: { courseId: true, lessonId: true, completedAt: true } }),
+    prisma.deadlineExtension.findMany({
+      where: { userId, tenantId },
+      select: { assignmentId: true, quizId: true, dueAt: true, reason: true, createdAt: true },
+    }),
+    // Not the administrators' internal notes.
+    prisma.dataRequest.findMany({
+      where: { requesterId: userId, tenantId },
+      select: { kind: true, details: true, status: true, receivedAt: true, dueAt: true, resolution: true, closedAt: true },
+    }),
+    prisma.forumVote.findMany({ where: { userId, tenantId }, select: { targetType: true, targetId: true, createdAt: true } }),
+    prisma.forumFlag.findMany({
+      where: { reporterId: userId, tenantId },
+      select: { targetType: true, targetId: true, reason: true, resolved: true, createdAt: true },
+    }),
+    prisma.courseInstructor.findMany({ where: { userId, course: { tenantId } }, select: { courseId: true, isPrimary: true } }),
+    prisma.announcement.findMany({
+      where: { authorId: userId, tenantId },
+      select: { id: true, courseId: true, title: true, body: true, createdAt: true },
+    }),
+    prisma.guardianConsentRequest.findMany({
+      where: { userId, tenantId },
+      select: { guardianEmail: true, createdAt: true, expiresAt: true, usedAt: true },
+    }),
   ]);
 
   return {
@@ -143,13 +215,23 @@ export async function buildUserExport(userId: string, tenantId: string) {
     },
     profile: user,
     enrollments,
-    quizAttempts,
+    quizAttempts: quizAttempts.map(({ quiz, answersJson, ...a }) => ({
+      ...a,
+      answersJson: exportableAnswers(answersJson, quiz.reviewPolicy),
+    })),
     assignmentSubmissions: assignments,
     scormAttempts: scorm,
     courseGrades: grades,
     notifications,
     notificationPreferences: preferences,
-    forum: { threads, posts },
+    forum: { threads, posts, votes: forumVotes, flags: forumFlags },
+    lessonProgress,
+    deadlineExtensions: extensions,
+    uploads,
+    passkeys,
+    dataRequests,
+    teaching: { courses: teaching, announcements },
+    guardianConsentRequests: guardianRequests,
     liveAttendance: attendance,
     learningActivity: xapi.map((x) => x.statementJson),
     guardianLinks: guardians,
@@ -164,7 +246,14 @@ export async function erasureBlocker(userId: string, tenantId: string): Promise<
   if (!user) return 'User not found';
   if (user.role === 'TENANT_ADMIN' || user.role === 'SUPER_ADMIN') {
     const others = await prisma.user.count({
-      where: { tenantId, id: { not: userId }, role: { in: ['TENANT_ADMIN', 'SUPER_ADMIN'] }, status: 'ACTIVE', erasedAt: null },
+      where: {
+        tenantId,
+        id: { not: userId },
+        email: { not: SUPPORT_USER_EMAIL },
+        role: { in: ['TENANT_ADMIN', 'SUPER_ADMIN'] },
+        status: 'ACTIVE',
+        erasedAt: null,
+      },
     });
     if (others === 0) return 'This is the only active administrator; appoint another before erasing it';
   }
@@ -185,6 +274,8 @@ export async function eraseUser(userId: string, tenantId: string): Promise<void>
       emailVerified: false,
       idpProvider: null,
       idpSubjectId: null,
+      idpIssuer: null,
+      scimExternalId: null,
       mfaEnabled: false,
       mfaSecret: null,
       mfaRecoveryHashes: [],
@@ -208,16 +299,35 @@ export async function eraseUser(userId: string, tenantId: string): Promise<void>
   // Free text the person wrote can contain anything; scores and grades are kept for the record.
   await prisma.assignmentSubmission.updateMany({
     where: { userId, assignment: { tenantId } },
-    data: { submissionText: null, fileUrl: null },
+    data: { submissionText: null, fileUrl: null, plagiarismReportUrl: null },
   });
   await prisma.assignmentSubmissionVersion.updateMany({
     where: { tenantId, submission: { userId } },
     data: { submissionText: null, fileUrl: null },
   });
   await eraseUploadsOf(userId, tenantId);
+  // Quiz answers can be essays: drop what was written, keep the marks per question.
+  const attempts = await prisma.quizSubmission.findMany({
+    where: { userId, quiz: { tenantId } },
+    select: { id: true, answersJson: true },
+  });
+  for (const a of attempts) {
+    const json = asObject(a.answersJson);
+    if (!('submittedAnswers' in json)) continue;
+    await prisma.quizSubmission.update({
+      where: { id: a.id },
+      data: { answersJson: { ...json, submittedAnswers: {} } as Prisma.InputJsonValue },
+    });
+  }
+  // What they wrote in appeals (and the answers to them), reports, and requests about their own data.
+  await prisma.gradeAppeal.updateMany({ where: { userId, tenantId }, data: { reason: REMOVED } });
+  await prisma.gradeAppeal.updateMany({ where: { userId, tenantId, response: { not: null } }, data: { response: REMOVED } });
+  await prisma.forumFlag.updateMany({ where: { reporterId: userId, tenantId }, data: { reason: REMOVED } });
+  await prisma.deadlineExtension.updateMany({ where: { userId, tenantId }, data: { reason: null } });
+  await prisma.dataRequest.updateMany({ where: { requesterId: userId, tenantId }, data: { details: null, notes: null } });
   // SCORM run-time data can hold anything the package stored (names, answers); status and score are kept.
   await prisma.scormAttempt.updateMany({ where: { userId, tenantId }, data: { cmiJson: {} } });
-  await prisma.proctoringLog.updateMany({ where: { submission: { userId } }, data: { snapshotUrl: null } });
+  await prisma.proctoringLog.updateMany({ where: { submission: { userId } }, data: { snapshotUrl: null, metadataJson: Prisma.DbNull } });
   await prisma.forumThread.updateMany({
     where: { authorId: userId, tenantId },
     data: { title: '[removed]', body: '[removed]', hidden: true },

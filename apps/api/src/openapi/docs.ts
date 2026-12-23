@@ -518,9 +518,10 @@ export const DOCS: Record<string, OperationDoc> = {
     errors: [400, 403, 404, 409],
   },
   'PATCH /api/v1/enrollments/:id/progress': {
-    summary: 'Report progress. Learners are capped below 100; staff may complete the course and set a final grade.',
+    summary:
+      'Report progress. Learners are capped below 100; the instructor or an administrator may complete the course and set a final grade. In a course with a gradebook the grade is the approved course grade; sending one, or completing without one, answers 409 GRADE_NEEDS_APPROVAL.',
     body: updateProgressSchema,
-    errors: [400, 403, 404],
+    errors: [400, 403, 404, 409],
   },
 
   // ---- quizzes and assignments (request bodies; responses not yet described)

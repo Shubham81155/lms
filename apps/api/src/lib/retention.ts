@@ -76,6 +76,22 @@ type Policy = NonNullable<Awaited<ReturnType<typeof prisma.retentionPolicy.findF
 
 const zero = (): Record<RetentionClass, number> => ({ notifications: 0, tokens: 0, proctoring: 0, supportAccess: 0, infectedFiles: 0 });
 
+/**
+ * When the daily job last ran the policy (kept with the last run's counts). A run an administrator starts does not
+ * move it unless it really removed data, so a preview never puts off the scheduled run.
+ */
+const jobRunAt = (p: Policy): Date | null => {
+  const at = (p.lastRunJson as { jobRunAt?: unknown } | null)?.jobRunAt;
+  // Runs recorded before this was kept count as the job's.
+  return typeof at === 'string' ? new Date(at) : at === null ? null : p.lastRunAt;
+};
+
+/** The recorded counts, or null when there are none (never run, or a run that was claimed but did not finish). */
+const recordedCounts = (p: Policy): RetentionCounts | null => {
+  const j = p.lastRunJson as unknown as Partial<RetentionCounts> | null;
+  return j?.counts && j.remaining ? { counts: j.counts, remaining: j.remaining } : null;
+};
+
 export const policyView = (p: Policy | null) => ({
   enabled: p?.enabled ?? false,
   dryRun: p?.dryRun ?? true,
@@ -85,11 +101,11 @@ export const policyView = (p: Policy | null) => ({
   supportAccessDays: p?.supportAccessDays ?? null,
   infectedFilesDays: p?.infectedFilesDays ?? null,
   lastRun:
-    p?.lastRunAt && p.lastRunJson
+    p?.lastRunAt && recordedCounts(p)
       ? ({
           at: p.lastRunAt.toISOString(),
           dryRun: p.lastRunDryRun ?? true,
-          ...(p.lastRunJson as unknown as RetentionCounts),
+          ...recordedCounts(p)!,
         } satisfies RetentionRunSummary)
       : null,
   rowCap: config.RETENTION_ROW_CAP,
@@ -297,7 +313,11 @@ export async function runRetention(
     data: {
       lastRunAt: now,
       lastRunDryRun: dryRun,
-      lastRunJson: { counts: result.counts, remaining: result.remaining } as unknown as Prisma.InputJsonValue,
+      lastRunJson: {
+        counts: result.counts,
+        remaining: result.remaining,
+        jobRunAt: (opts.scheduled || !dryRun ? now : jobRunAt(policy))?.toISOString() ?? null,
+      } as unknown as Prisma.InputJsonValue,
     },
   });
   await logAuditEvent({
@@ -334,11 +354,15 @@ export async function runRetentionJob(now = new Date()): Promise<RetentionJobRes
       await runWithTenant(t.id, async () => {
         const policy = await loadPolicy(t.id);
         if (!policy?.enabled) return;
-        if (policy.lastRunAt && now.getTime() - policy.lastRunAt.getTime() < 20 * 60 * 60 * 1000) return;
+        const last = jobRunAt(policy);
+        if (last && now.getTime() - last.getTime() < 20 * 60 * 60 * 1000) return;
         // Claim the run: a conditional update on the last-run time, so only one process proceeds.
         const claim = await prisma.retentionPolicy.updateMany({
           where: { tenantId: t.id, lastRunAt: policy.lastRunAt },
-          data: { lastRunAt: now },
+          data: {
+            lastRunAt: now,
+            lastRunJson: { ...(recordedCounts(policy) ?? {}), jobRunAt: now.toISOString() } as unknown as Prisma.InputJsonValue,
+          },
         });
         if (claim.count !== 1) return;
         const summary = await runRetention(t.id, { scheduled: true, now });

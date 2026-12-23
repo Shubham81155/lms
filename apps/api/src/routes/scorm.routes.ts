@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { createWriteStream } from 'fs';
 import { rm } from 'fs/promises';
@@ -9,11 +9,13 @@ import { pipeline } from 'stream/promises';
 import { prisma } from '../lib/prisma';
 import { HttpError, route } from '../lib/http';
 import { idSchema, parseBody } from '../lib/validate';
-import { ACTIVE_ENROLLMENT, requireContentAccess, requireCourseEditor, requireCourseStaff } from '../lib/access';
+import { ACTIVE_ENROLLMENT, getCourseAccess, requireContentAccess, requireCourseEditor, requireCourseStaff } from '../lib/access';
 import { logAuditEvent } from '../lib/audit';
 import { authenticateJWT, tenantIdOf } from '../middleware/auth';
 import { storage } from '../lib/storage';
+import { assertStorageAllowed, withStorage } from '../lib/billing';
 import {
+  coursesPlaying,
   isWithdrawn,
   removeStored,
   scormContentOrigin,
@@ -45,6 +47,7 @@ const view = (p: {
   fileCount: number;
   sizeBytes: number;
   createdAt: Date;
+  withdrawnAt?: Date | null;
   sourceFile?: { scanStatus: string } | null;
 }) => ({
   id: p.id,
@@ -57,6 +60,8 @@ const view = (p: {
   createdAt: p.createdAt,
   withdrawn: isWithdrawn(p),
 });
+
+const WITHDRAWN_PACKAGE = 'This package was withdrawn because a virus scan found malware in it.';
 
 /** Unpacking writes up to 1 GB of files: at most two at a time per server. */
 let unpacking = 0;
@@ -80,7 +85,10 @@ router.post(
       where: { id: fileId, tenantId, courseId: access.course.id, purpose: 'SCORM_PACKAGE' },
     });
     if (!upload) throw new HttpError(400, 'Upload the package zip for this course first');
-    if (upload.scanStatus === 'INFECTED') throw new HttpError(410, 'This package was withdrawn because a virus scan found malware in it.');
+    if (upload.scanStatus === 'INFECTED') throw new HttpError(410, WITHDRAWN_PACKAGE);
+
+    // An organisation already at its storage limit is told before the work; the exact check follows the unpacking.
+    await assertStorageAllowed(tenantId, 1);
 
     if (unpacking >= MAX_CONCURRENT_UNPACKS) throw new HttpError(429, 'Other packages are being unpacked; try again in a minute');
     unpacking++;
@@ -90,19 +98,25 @@ router.post(
       const unpacked = await unpackPackage(temp, tenantId);
       let pkg;
       try {
-        pkg = await prisma.scormPackage.create({
-          data: {
-            tenantId,
-            courseId: access.course.id,
-            uploadedById: req.user!.id,
-            sourceFileId: upload.id,
-            title: title ?? unpacked.title ?? upload.filename.replace(/\.zip$/i, ''),
-            version: unpacked.version,
-            launchPath: unpacked.launchPath,
-            filesJson: unpacked.files as unknown as object,
-            fileCount: unpacked.fileCount,
-            sizeBytes: unpacked.sizeBytes,
-          },
+        // The unpacked files count towards the plan's storage, like the zip itself.
+        pkg = await withStorage(tenantId, unpacked.sizeBytes, async (tx) => {
+          // A scan may have found malware in the zip while it was being unpacked.
+          const now = await tx.storedFile.findUnique({ where: { id: upload.id }, select: { scanStatus: true } });
+          if (!now || now.scanStatus === 'INFECTED') throw new HttpError(410, WITHDRAWN_PACKAGE);
+          return tx.scormPackage.create({
+            data: {
+              tenantId,
+              courseId: access.course.id,
+              uploadedById: req.user!.id,
+              sourceFileId: upload.id,
+              title: title ?? unpacked.title ?? upload.filename.replace(/\.zip$/i, ''),
+              version: unpacked.version,
+              launchPath: unpacked.launchPath,
+              filesJson: unpacked.files as unknown as object,
+              fileCount: unpacked.fileCount,
+              sizeBytes: unpacked.sizeBytes,
+            },
+          });
         });
       } catch (e) {
         await removeStored(Object.values(unpacked.files).map((f) => f.key));
@@ -146,6 +160,15 @@ async function loadPackage(tenantId: string, id: string) {
   return pkg;
 }
 
+/** The course the caller reaches a package through: its own, or an older copy whose lessons still play it. */
+async function courseFor(req: Request, pkg: { id: string; courseId: string }, staff = false): Promise<string> {
+  for (const courseId of await coursesPlaying(pkg)) {
+    const access = await getCourseAccess(req, courseId);
+    if (access && (staff ? access.isStaff : access.canAccessContent)) return courseId;
+  }
+  return pkg.courseId; // no access anywhere: the caller gets the package's own course's answer
+}
+
 /**
  * GET /api/v1/scorm-packages/:id/launch
  * A link to play the package as the caller (anyone who can read the course), valid for four hours, on the
@@ -157,7 +180,7 @@ router.get(
     const origin = requireScorm();
     const tenantId = tenantIdOf(req);
     const pkg = await loadPackage(tenantId, idSchema.parse(req.params.id));
-    await requireContentAccess(req, pkg.courseId);
+    await requireContentAccess(req, await courseFor(req, pkg));
     if (isWithdrawn(pkg)) throw new HttpError(410, WITHDRAWN_MESSAGE);
     const token = signLaunch({ t: tenantId, p: pkg.id, u: req.user!.id });
     return res.json({ data: { url: `${origin}/scorm-content/${token}/__launch`, origin, version: pkg.version } });
@@ -172,16 +195,19 @@ router.get(
   '/scorm-packages/:id/attempts',
   route('Failed to load SCORM results', async (req, res) => {
     const pkg = await loadPackage(tenantIdOf(req), idSchema.parse(req.params.id));
-    await requireCourseStaff(req, pkg.courseId);
+    const courseId = await courseFor(req, pkg, true);
+    await requireCourseStaff(req, courseId);
+    // Staff of an older copy see their own course's learners only.
+    const mine = courseId === pkg.courseId ? {} : { user: { enrollments: { some: { courseId } } } };
     const user = { select: { firstName: true, lastName: true, email: true } };
     const [attempts, enrolled] = await Promise.all([
       prisma.scormAttempt.findMany({
-        where: { packageId: pkg.id },
+        where: { packageId: pkg.id, ...mine },
         orderBy: { updatedAt: 'desc' },
         select: { userId: true, status: true, scorePercent: true, completedAt: true, updatedAt: true, user },
       }),
       prisma.enrollment.findMany({
-        where: { courseId: pkg.courseId, status: { in: [...ACTIVE_ENROLLMENT] } },
+        where: { courseId, status: { in: [...ACTIVE_ENROLLMENT] } },
         orderBy: [{ user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }],
         select: { userId: true, user },
       }),

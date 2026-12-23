@@ -2,9 +2,10 @@ import { randomUUID } from 'crypto';
 import { CourseStatus, Prisma } from '@enterprise-lms/database';
 import { prisma, runInTenantTransaction } from './prisma';
 import { HttpError } from './http';
-import { checkCourseSlot } from './billing';
+import { assertStorageAllowed, checkCourseSlot, checkStorageRoom } from './billing';
 import { copyStored, newStorageKey, storage } from './storage';
 import { fileLink } from './stored-files';
+import { isWithdrawn, type PackageFile } from './scorm';
 import { logger } from './logger';
 
 const DAY = 86_400_000;
@@ -21,8 +22,8 @@ export interface CopyOptions {
 /**
  * Copies a course's teaching material into a new DRAFT course: settings, modules and lessons, quizzes and
  * their questions, assignments (rubrics included), grade categories and the curve, and the course's own
- * question-bank items. Due dates and quiz windows move by `shiftDays`. Uploaded lesson files are duplicated,
- * so each course owns its copy. People and their work (enrollments, submissions, grades, extensions,
+ * question-bank items. Due dates and quiz windows move by `shiftDays`. Uploaded lesson files and SCORM packages
+ * are duplicated, so each course owns its copy; both count towards the plan's storage. People and their work (enrollments, submissions, grades, extensions,
  * progress, forum, announcements, live classes) are not copied.
  */
 export async function copyCourse(sourceId: string, opts: CopyOptions, actor: { id: string; role: string; tenantId: string }) {
@@ -64,15 +65,45 @@ export async function copyCourse(sourceId: string, opts: CopyOptions, actor: { i
   const files = await prisma.storedFile.findMany({
     where: { id: { in: fileIds }, tenantId, courseId: source.id, purpose: 'LESSON_MEDIA' },
   });
+  // The SCORM packages the lessons play (in an older copy, the original course's).
+  const packageIds = [...new Set(source.modules.flatMap((m) => m.lessons).flatMap((l) => (l.scormPackageId ? [l.scormPackageId] : [])))];
+  const packages = await prisma.scormPackage.findMany({
+    where: { id: { in: packageIds }, tenantId },
+    include: { sourceFile: { select: { scanStatus: true } } },
+  });
+  // A withdrawn package stays withdrawn in the copy, and its files are not spread any further.
+  const packageCopies = packages.map((p) => ({
+    from: p,
+    newId: randomUUID(),
+    withdrawn: isWithdrawn(p),
+    files: {} as Record<string, PackageFile>,
+  }));
+  const newPackageId = new Map(packageCopies.map((c) => [c.from.id, c.newId]));
+
+  const addedBytes =
+    files.reduce((n, f) => n + f.sizeBytes, 0) + packageCopies.reduce((n, c) => n + (c.withdrawn ? 0 : c.from.sizeBytes), 0);
+  if (addedBytes > 0) await assertStorageAllowed(tenantId, addedBytes); // before the slow part; checked strictly below
+
+  const copiedKeys: string[] = [];
   const copiedFiles: { oldId: string; newId: string; key: string; file: (typeof files)[number] }[] = [];
   try {
     for (const f of files) {
       const key = newStorageKey(tenantId);
+      copiedKeys.push(key);
       await copyStored(f.storageKey, key, f.contentType);
       copiedFiles.push({ oldId: f.id, newId: randomUUID(), key, file: f });
     }
+    for (const c of packageCopies) {
+      if (c.withdrawn) continue;
+      await eachLimited(Object.entries(c.from.filesJson as unknown as Record<string, PackageFile>), 8, async ([name, meta]) => {
+        const key = newStorageKey(tenantId);
+        copiedKeys.push(key);
+        await copyStored(meta.key, key, meta.type);
+        c.files[name] = { ...meta, key };
+      });
+    }
   } catch (e) {
-    await undoFiles(copiedFiles.map((c) => c.key));
+    await undoFiles(copiedKeys);
     throw e;
   }
   const newFileId = new Map(copiedFiles.map((c) => [c.oldId, c.newId]));
@@ -94,6 +125,7 @@ export async function copyCourse(sourceId: string, opts: CopyOptions, actor: { i
       tenantId,
       async (tx) => {
         await checkCourseSlot(tx, tenantId);
+        await checkStorageRoom(tx, tenantId, addedBytes);
         const course = await tx.course.create({
           data: {
             tenantId,
@@ -133,6 +165,31 @@ export async function copyCourse(sourceId: string, opts: CopyOptions, actor: { i
           });
         }
 
+        for (const c of packageCopies) {
+          // Read again: a scan may have withdrawn it, or its zip may have been removed, during the copying.
+          const now = await tx.scormPackage.findUnique({
+            where: { id: c.from.id },
+            select: { withdrawnAt: true, sourceFileId: true, sourceFile: { select: { scanStatus: true } } },
+          });
+          await tx.scormPackage.create({
+            data: {
+              id: c.newId,
+              tenantId,
+              courseId: course.id,
+              uploadedById: actor.id,
+              // The same zip, so a later scan that finds malware in it withdraws the copy too.
+              sourceFileId: now?.sourceFileId ?? null,
+              withdrawnAt: c.withdrawn || (now && isWithdrawn(now)) ? (now?.withdrawnAt ?? new Date()) : null,
+              title: c.from.title,
+              version: c.from.version,
+              launchPath: c.from.launchPath,
+              filesJson: c.files as unknown as object,
+              fileCount: c.from.fileCount,
+              sizeBytes: c.withdrawn ? 0 : c.from.sizeBytes,
+            },
+          });
+        }
+
         const category = new Map<string, string>();
         for (const g of source.gradeCategories) {
           const created = await tx.gradeCategory.create({
@@ -157,7 +214,7 @@ export async function copyCourse(sourceId: string, opts: CopyOptions, actor: { i
                   contentType: l.contentType,
                   bodyContent: l.bodyContent,
                   mediaUrl: relink(l.mediaUrl),
-                  scormPackageId: l.scormPackageId,
+                  scormPackageId: (l.scormPackageId && newPackageId.get(l.scormPackageId)) || null,
                   ltiToolLaunchUrl: l.ltiToolLaunchUrl,
                   estimatedMinutes: l.estimatedMinutes,
                 })),
@@ -255,10 +312,29 @@ export async function copyCourse(sourceId: string, opts: CopyOptions, actor: { i
     );
     return result;
   } catch (e) {
-    await undoFiles(copiedFiles.map((c) => c.key));
+    await undoFiles(copiedKeys);
     if ((e as { code?: string })?.code === 'P2002') throw new HttpError(409, 'A course with that code already exists');
     throw e;
   }
+}
+
+/** Runs `fn` for every item, `limit` at a time. After a failure no more are started, and those under way are waited for. */
+async function eachLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < items.length) {
+      try {
+        await fn(items[next++]);
+      } catch (e) {
+        failed = true;
+        throw e;
+      }
+    }
+  };
+  const results = await Promise.allSettled(Array.from({ length: Math.min(limit, items.length) }, worker));
+  const bad = results.find((r) => r.status === 'rejected');
+  if (bad) throw (bad as PromiseRejectedResult).reason;
 }
 
 async function undoFiles(keys: string[]) {

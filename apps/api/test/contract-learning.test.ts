@@ -324,7 +324,7 @@ describe('contract: enrollments, users, certificates', () => {
     const res = await request(app).get(`/api/v1/certificates/verify/${certNumber}`).query({ tenant: 'harvard' });
     expect(res.status).toBe(200);
     check('GET /api/v1/certificates/verify/:number', res);
-    expect(keys(res.body)).toEqual(['certificateNumber', 'course', 'expiresAt', 'institution', 'issuedAt', 'issuedTo', 'valid']);
+    expect(keys(res.body)).toEqual(['certificateNumber', 'course', 'expiresAt', 'institution', 'issuedAt', 'issuedTo', 'revoked', 'valid']);
     expect(keys(res.body.course)).toEqual(['code', 'title']);
     expect(JSON.stringify(res.body)).not.toContain('@x.edu');
     expect(res.body.valid).toBe(true);

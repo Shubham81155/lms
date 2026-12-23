@@ -1,3 +1,4 @@
+import { SUPPORT_USER_EMAIL } from '../lib/support-access';
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { runWithTenant } from '@enterprise-lms/database';
@@ -12,7 +13,7 @@ import { authenticateJWT, requireRole, tenantIdOf } from '../middleware/auth';
 import { createOrganization, mailApplicant, orgSlugSchema, requestedAddress } from '../lib/organizations';
 import { logger } from '../lib/logger';
 import { invalidateTenantSessions } from '../lib/session';
-import { convertTrial, endTrial, extendTrial, readOnlyUntil, startTrial } from '../lib/trial';
+import { convertTrial, endTrial, extendTrial, readOnlyUntil, restartPaymentGrace, startTrial } from '../lib/trial';
 import {
   customDomainSchema,
   domainCheckLimiter,
@@ -48,7 +49,9 @@ const TIERS = ['STARTER', 'PROFESSIONAL', 'ENTERPRISE'] as const;
 
 /** Seats in use: active and invited accounts. Users are tenant-scoped, so count inside that tenant's context. */
 const seatsUsed = (tenantId: string) =>
-  runWithTenant(tenantId, () => prisma.user.count({ where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } } }));
+  runWithTenant(tenantId, () =>
+    prisma.user.count({ where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] }, email: { not: SUPPORT_USER_EMAIL } } })
+  );
 
 export const view = async (t: {
   id: string;
@@ -252,6 +255,7 @@ router.patch(
     if (!before) throw new HttpError(404, 'Organisation not found');
     // Making an organisation active ends any trial it had (a reactivated lapsed trial is a paid organisation).
     const trialCleared = status === 'ACTIVE' ? { trialEndsAt: null, trialExpiredAt: null, trialRemindersSent: 0 } : {};
+    if (status === 'ACTIVE' && before.status !== 'ACTIVE') await restartPaymentGrace(id);
     const updated = await prisma.tenant.update({ where: { id }, data: { status, ...trialCleared }, select: tenantSelect });
     invalidateTenantSessions(id);
     const entry = {

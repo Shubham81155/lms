@@ -504,7 +504,8 @@ export const RESPONSES: ResponseTable = {
       status: 200,
       contentType: 'text/csv',
       schema: z.string(),
-      description: 'The filtered audit trail as CSV, newest first, at most 50,000 rows (sent as an attachment).',
+      description:
+        'The filtered audit trail as CSV, newest first, at most 50,000 rows (sent as an attachment). The header X-Export-Truncated is "true" when there were more.',
     },
     errors: [400],
   },

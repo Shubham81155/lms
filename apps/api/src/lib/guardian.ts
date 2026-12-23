@@ -13,7 +13,9 @@ import { config } from '../config';
 // needs a parent's or guardian's verifiable consent before agreeing to anything (lib/consent.ts), and camera,
 // microphone and snapshot monitoring is refused until it is on file. The guardian gets an e-mailed link with a
 // single-use token (only its hash is stored, valid for GUARDIAN_LINK_DAYS) and confirms on a page of the
-// organisation's own address; that sets guardianConsentAt and is audited with the guardian's address and browser.
+// organisation's own address; that sets guardianConsentAt and is audited with the request's id, IP address and
+// browser. The guardian's e-mail address stays out of the audit trail, which cannot be edited: it is on the request
+// and the account, where erasure can remove it.
 
 export const GUARDIAN_LINK_DAYS = 7;
 /** Requests one person may trigger per day (the guardian's inbox is not ours to flood). */
@@ -205,7 +207,7 @@ export async function confirmGuardianConsent(raw: string, ctx: GuardianContext, 
       data: { guardianConsentAt: now, guardianEmail: request.guardianEmail },
     });
     if (done.count !== 1) throw new HttpError(400, NOT_VALID);
-    await audit(tenantId, null, 'GUARDIAN_CONSENT_GIVEN', request.userId, { guardianEmail: request.guardianEmail }, ctx);
+    await audit(tenantId, null, 'GUARDIAN_CONSENT_GIVEN', request.userId, { requestId: request.id }, ctx);
     return { confirmedAt: now.toISOString() };
   }).then(async (done) => {
     await mailWithdrawalLink(tenantId, request.userId, request.guardianEmail, now);

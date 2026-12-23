@@ -20,8 +20,9 @@ async function loadItem(req: Request, type: z.infer<typeof itemType>, id: string
   const item =
     type === 'ASSIGNMENT'
       ? await prisma.assignment
-          .findFirst({ where: { id, tenantId }, select: { id: true, title: true, courseId: true, dueDate: true } })
-          .then((a) => a && { ...a, due: a.dueDate })
+          .findFirst({ where: { id, tenantId }, select: { id: true, title: true, courseId: true, dueDate: true, acceptLateUntil: true } })
+          // Without a due date, the last day late work is accepted is the date an extension moves.
+          .then((a) => a && { ...a, due: a.dueDate ?? a.acceptLateUntil })
       : await prisma.quiz
           .findFirst({ where: { id, tenantId }, select: { id: true, title: true, courseId: true, dueAt: true } })
           .then((q) => q && { ...q, due: q.dueAt });
@@ -76,7 +77,7 @@ export const extensionSchema = z.object({
 
 /**
  * PUT /api/v1/extensions: grant (or change) one learner's extension. It must be later than the course-wide
- * due date and in the future. The learner is notified.
+ * due date and in the future; work without a date has nothing to extend (409). The learner is notified.
  */
 router.put(
   '/extensions',
@@ -85,8 +86,10 @@ router.put(
     const tenantId = tenantIdOf(req);
     const input = parseBody(req, extensionSchema);
     const item = await loadItem(req, input.itemType, input.itemId);
+    if (!item.due)
+      throw HttpError.coded(409, 'EXTENSION_NO_DUE_DATE', 'This work has no due date, so there is nothing to extend. Set a due date first');
     if (input.dueAt <= new Date()) throw new HttpError(400, 'An extension must end in the future');
-    if (item.due && input.dueAt <= item.due) throw new HttpError(400, 'An extension must be later than the due date');
+    if (input.dueAt <= item.due) throw new HttpError(400, 'An extension must be later than the due date');
 
     const enrolled = await prisma.enrollment.findFirst({
       where: { tenantId, courseId: item.courseId, userId: input.userId, status: { in: ['ENROLLED', 'IN_PROGRESS', 'COMPLETED'] } },

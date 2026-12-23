@@ -504,6 +504,10 @@ describe('xAPI learning record store', () => {
       asLearnerAskingForOthers.body.statements.every((s: { actor?: { mbox?: string } | null }) => s.actor?.mbox === 'mailto:s3@x.edu')
     ).toBe(true);
 
+    const { config } = await import('../src/config.js');
+    const inCourse = { ...stmt('s3@x.edu'), object: { id: `${config.APP_URL}/xapi/courses/c1` } };
+    expect((await (await as('s3')).post('/api/v1/xapi/statements').send(inCourse)).status).toBe(201);
+
     const staff = await (await as('teacher')).get('/api/v1/analytics/xapi/stream?limit=100');
     const actors = new Set(staff.body.statements.map((s: { actor?: { mbox?: string } | null }) => s.actor?.mbox));
     expect(actors.size).toBeGreaterThan(1);
@@ -518,6 +522,12 @@ describe('xAPI learning record store', () => {
     expect(none.body.statements.every((s: { actor?: { mbox?: string } | null }) => s.actor?.mbox === 'mailto:teacher2@x.edu')).toBe(true);
     expect((await t2.get('/api/v1/analytics/xapi/stream?actorEmail=s3@x.edu')).body.total).toBe(0);
 
+    // Statements about anything but the instructor's own courses stay out of sight (the lecture recorded above).
+    const teacher = await as('teacher');
+    const about = (r: { body: { statements: { object: { id: string } }[] } }) => r.body.statements.map((s) => s.object.id);
+    expect(about(await teacher.get('/api/v1/analytics/xapi/stream?actorEmail=s3@x.edu&limit=100'))).not.toContain(
+      stmt('x@x.edu').object.id
+    );
     // The course's own instructor sees its learner; administrators and auditors see the whole tenant.
     expect((await (await as('teacher')).get('/api/v1/analytics/xapi/stream?actorEmail=s3@x.edu')).body.total).toBeGreaterThan(0);
     const all = (await (await as('admin')).get('/api/v1/analytics/xapi/stream?limit=1')).body.total;
@@ -1129,6 +1139,21 @@ describe('LTI 1.3 launch', () => {
       { algorithm: 'RS256', keyid: 'k1', expiresIn: -60 }
     );
     expect((await launch(expired)).status).toBe(401);
+  });
+
+  it('refuses super administrators, the support account and locked accounts', async () => {
+    const base = { tenantId: 't-h', firstName: 'A', lastName: 'B', emailVerified: true };
+    await admin.user.create({ data: { ...base, id: 'lti-super', email: 'lti-super@x.edu', role: 'SUPER_ADMIN' } });
+    await admin.user.create({ data: { ...base, id: 'lti-support', email: 'platform-support@support.invalid', role: 'TENANT_ADMIN' } });
+    await admin.user.create({
+      data: { ...base, id: 'lti-locked', email: 'lti-locked@x.edu', role: 'STUDENT', lockedUntil: new Date(Date.now() + 60_000) },
+    });
+    for (const email of ['lti-super@x.edu', 'platform-support@support.invalid', 'lti-locked@x.edu']) {
+      const res = await launch(token({ email }));
+      expect(res.status, email).toBe(403);
+      expect(res.headers['set-cookie']).toBeUndefined();
+    }
+    await admin.user.deleteMany({ where: { id: { in: ['lti-super', 'lti-support', 'lti-locked'] } } });
   });
 
   it('accepts a launch token once: a replay of the same token is refused', async () => {

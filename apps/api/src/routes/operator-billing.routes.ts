@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { basePrisma } from '../lib/prisma';
 import { HttpError, route } from '../lib/http';
 import { idSchema, parseBody } from '../lib/validate';
-import { assignPlan, createPlanSchema, planView, updatePlanSchema } from '../lib/billing';
+import { assignPlan, createPlanSchema, operatorCancelSubscription, planView, updatePlanSchema } from '../lib/billing';
 import { logAuditEvent } from '../lib/audit';
 import type { Actor } from '../lib/organizations';
 import { authenticateJWT, requireRole, tenantIdOf } from '../middleware/auth';
@@ -113,6 +113,19 @@ router.post(
     const id = idSchema.parse(req.params.id);
     await assignPlan(id, parseBody(req, assignPlanSchema), actorOf(req));
     return res.json({ data: { assigned: true } });
+  })
+);
+
+/**
+ * POST /api/v1/operator/organizations/:id/subscription/cancel: ends the organisation's Razorpay subscription now. It
+ * becomes read-only until a plan is assigned or it is made active; an unpaid checkout is just closed.
+ */
+router.post(
+  '/organizations/:id/subscription/cancel',
+  ...guard,
+  route('Failed to cancel the subscription', async (req, res) => {
+    await operatorCancelSubscription(idSchema.parse(req.params.id), actorOf(req));
+    return res.json({ data: { cancelled: true } });
   })
 );
 

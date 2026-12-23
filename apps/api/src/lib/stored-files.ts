@@ -39,19 +39,44 @@ export async function assertAttachable(
   }
 }
 
-/** Removes a learner's uploaded submission files (bytes and records), as part of erasing their personal data. */
-export async function eraseUploadsOf(userId: string, tenantId: string) {
-  const files = await prisma.storedFile.findMany({
-    where: { tenantId, ownerId: userId, purpose: 'ASSIGNMENT_SUBMISSION' },
-    select: { id: true, storageKey: true },
-  });
+/** Uploads that are about the person themselves; course material they uploaded belongs to the course. */
+const PERSONAL_PURPOSES: string[] = ['ASSIGNMENT_SUBMISSION', 'AVATAR'] satisfies FilePurpose[];
+
+/** Deletes bytes, then records. A file whose bytes could not be deleted keeps its record, so it can be tried again. */
+async function removeFiles(files: { id: string; storageKey: string }[]): Promise<number> {
+  const gone: string[] = [];
   for (const f of files) {
     try {
       await storage().delete(f.storageKey);
+      gone.push(f.id);
     } catch (err) {
-      logger.warn({ err, fileId: f.id }, 'Could not delete an erased learner’s file from storage');
+      logger.warn({ err, fileId: f.id }, 'Could not delete an erased person’s file from storage; it will be tried again');
     }
   }
-  await prisma.storedFile.deleteMany({ where: { id: { in: files.map((f) => f.id) } } });
-  return files.length;
+  await prisma.storedFile.deleteMany({ where: { id: { in: gone } } });
+  return gone.length;
+}
+
+/**
+ * Removes a person's own uploads (submissions and profile pictures; bytes and records) as part of erasing their
+ * personal data. Returns how many are gone; the rest are picked up by retryErasedUploads.
+ */
+export async function eraseUploadsOf(userId: string, tenantId: string) {
+  return removeFiles(
+    await prisma.storedFile.findMany({
+      where: { tenantId, ownerId: userId, purpose: { in: PERSONAL_PURPOSES } },
+      select: { id: true, storageKey: true },
+    })
+  );
+}
+
+/** Files of already erased people whose bytes could not be deleted then. Run daily by the data-request job. */
+export async function retryErasedUploads(tenantId: string, take = 500): Promise<number> {
+  return removeFiles(
+    await prisma.storedFile.findMany({
+      where: { tenantId, purpose: { in: PERSONAL_PURPOSES }, owner: { erasedAt: { not: null } } },
+      select: { id: true, storageKey: true },
+      take,
+    })
+  );
 }

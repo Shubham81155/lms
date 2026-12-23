@@ -8,9 +8,10 @@ import { resolveTenant } from '../lib/tenant';
 import { logAuditEvent } from '../lib/audit';
 import { startSession } from '../middleware/auth';
 import { HttpError, route } from '../lib/http';
+import { isSupportAccount } from '../lib/support-access';
 import { parseBody } from '../lib/validate';
 import { requireFeature } from '../lib/features';
-import { assertSafeWebhookTarget } from '../lib/webhooks';
+import { safeRequest } from '../lib/webhooks';
 
 // LTI 1.3 launch (this LMS acting as the tool). The id_token is verified against the platform's
 // JWKS using the registered deployment; nothing in the body is trusted before that. The launching
@@ -26,14 +27,14 @@ export const launchSchema = z.object({ id_token: z.string().min(20).max(20_000) 
 type Jwk = crypto.JsonWebKey & { kid?: string; use?: string };
 
 async function fetchKey(keySetUrl: string, kid?: string) {
+  let res;
   try {
-    await assertSafeWebhookTarget(keySetUrl);
-  } catch (err: unknown) {
-    throw new HttpError(400, err instanceof Error ? err.message : 'Invalid key set URL');
+    res = await safeRequest(keySetUrl);
+  } catch {
+    throw new HttpError(502, 'Could not fetch the platform key set');
   }
-  const res = await fetch(keySetUrl, { signal: AbortSignal.timeout(5000), redirect: 'error' });
   if (!res.ok) throw new HttpError(502, 'Could not fetch the platform key set');
-  const { keys } = (await res.json()) as { keys?: Jwk[] };
+  const { keys } = res.json() as { keys?: Jwk[] };
   const jwk = keys?.find((k) => (kid ? k.kid === kid : true) && k.use !== 'enc');
   if (!jwk) throw new HttpError(401, 'No matching platform key');
   return crypto.createPublicKey({ key: jwk, format: 'jwk' });
@@ -100,6 +101,11 @@ router.post(
       const email = typeof verified.email === 'string' ? verified.email.toLowerCase() : '';
       const user = email ? await prisma.user.findFirst({ where: { tenantId: tenant.id, email, status: 'ACTIVE' } }) : null;
       if (!user) throw new HttpError(403, 'No active account in this organisation matches the launching user');
+      // As for single sign-on: whoever runs the learning platform must not gain the platform's highest role by
+      // vouching for its e-mail address, and a lockout applies to every way in.
+      if (user.role === 'SUPER_ADMIN' || isSupportAccount(user.email))
+        throw new HttpError(403, 'This account cannot be used with an LTI launch');
+      if (user.lockedUntil && user.lockedUntil > new Date()) throw new HttpError(403, 'This account is temporarily locked');
 
       await startSession(res, { id: user.id, role: user.role, email: user.email, tenantId: user.tenantId });
       await logAuditEvent({

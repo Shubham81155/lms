@@ -345,9 +345,8 @@ describe('lifecycle and joining', () => {
       video: { room, roomJoin: true, canSubscribe: true, canPublish: false, canPublishData: true },
     });
     expect(t.video.roomAdmin).toBeUndefined();
-    const lifetime = t.exp - t.iat;
-    expect(lifetime).toBeGreaterThanOrEqual(15 * 60);
-    expect(lifetime).toBeLessThanOrEqual(12 * 3600);
+    // Checked only on entering, so it need not last as long as the class.
+    expect(t.exp - t.iat).toBe(lk.JOIN_TOKEN_SECONDS);
   });
 
   it('gives instructors a host token and assistants a publishing token without admin rights', async () => {

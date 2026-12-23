@@ -72,7 +72,21 @@ const PersonalDataExport = z.object({
   courseGrades: z.array(z.unknown()),
   notifications: z.array(z.unknown()),
   notificationPreferences: z.unknown(),
-  forum: z.object({ threads: z.array(z.unknown()), posts: z.array(z.unknown()) }),
+  forum: z.object({
+    threads: z.array(z.unknown()),
+    posts: z.array(z.unknown()),
+    votes: z.array(z.unknown()),
+    flags: z.array(z.unknown()),
+  }),
+  lessonProgress: z.array(z.unknown()),
+  deadlineExtensions: z.array(z.unknown()),
+  /** Files the person uploaded: name, type, size and date, not the contents. */
+  uploads: z.array(z.unknown()),
+  /** Names and dates only. */
+  passkeys: z.array(z.unknown()),
+  dataRequests: z.array(z.unknown()),
+  teaching: z.object({ courses: z.array(z.unknown()), announcements: z.array(z.unknown()) }),
+  guardianConsentRequests: z.array(z.unknown()),
   liveAttendance: z.array(z.unknown()),
   learningActivity: z.array(z.unknown()),
   guardianLinks: z.array(z.unknown()),

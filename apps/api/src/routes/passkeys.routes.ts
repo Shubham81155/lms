@@ -19,6 +19,7 @@ import { parseBody } from '../lib/validate';
 import { verifyPassword } from '../lib/password';
 import { rateLimitStore } from '../lib/rate-limit-store';
 import { lookupTenant } from '../lib/tenant';
+import { isSupportAccount } from '../lib/support-access';
 import { tenantIsBlocked, TENANT_SUSPENDED_MESSAGE } from '../lib/session';
 import { asTransports, b64u, relyingParty, saveChallenge, takeChallenge } from '../lib/passkeys';
 
@@ -291,7 +292,7 @@ router.post(
           tenant: { select: { id: true, slug: true, name: true } },
         },
       });
-      if (!user) return invalid();
+      if (!user || isSupportAccount(user.email)) return invalid();
       if (user.lockedUntil && user.lockedUntil > new Date()) {
         return res.status(423).json({
           error: 'Account temporarily locked due to repeated failed sign-ins. Try again later.',

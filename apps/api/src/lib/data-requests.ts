@@ -8,6 +8,7 @@ import { mailDelivers, sendMail } from './mailer';
 import { startPeriodicJob, stopPeriodicJobs, withJobLock } from './job-lock';
 import { tenantUrl } from './tenant-url';
 import { mailAdmins } from './trial';
+import { retryErasedUploads } from './stored-files';
 import { eraseUser, erasureBlocker, ERASED_NAME } from './privacy';
 
 // Data-subject requests: a person asks about their own data (GDPR Art. 15-21, FERPA) and the organisation answers
@@ -320,8 +321,9 @@ export async function fulfilRequest(
   });
   if (claim.count !== 1) throw new HttpError(409, 'This request is already closed');
   try {
+    // Also for an account erased before: it finishes a scrubbing that failed half-way.
+    if (kind === 'ERASURE') await eraseUser(who.id, tenantId);
     if (kind === 'ERASURE' && !who.erasedAt) {
-      await eraseUser(who.id, tenantId);
       await logAuditEvent({
         tenantId,
         userId: admin.id,
@@ -403,7 +405,8 @@ export interface DsarJobResult {
 /**
  * One round: for every organisation, the administrators are e-mailed once about requests that came within
  * DUE_SOON_DAYS of their deadline and once about requests that passed it. Each warning is claimed with a
- * conditional update first, so overlapping rounds never send it twice. `now` is for tests.
+ * conditional update first, so overlapping rounds never send it twice. The round also removes files of erased
+ * people that storage would not delete at the time. `now` is for tests.
  */
 export async function runDsarJob(now = new Date()): Promise<DsarJobResult> {
   const result: DsarJobResult = { dueSoon: 0, overdue: 0 };
@@ -414,6 +417,7 @@ export async function runDsarJob(now = new Date()): Promise<DsarJobResult> {
   for (const t of tenants) {
     try {
       await runWithTenant(t.id, async () => {
+        await retryErasedUploads(t.id);
         for (const stage of [2, 1] as const) {
           const due = stage === 1 ? { gt: now, lte: new Date(now.getTime() + DUE_SOON_DAYS * DAY_MS) } : { lte: now };
           const candidates = await prisma.dataRequest.findMany({

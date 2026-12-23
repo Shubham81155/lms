@@ -8,7 +8,8 @@ import { logAuditEvent } from '../lib/audit';
 import { notify } from '../lib/notify';
 import { httpUrl } from '../lib/validate';
 import { COPYLEAKS_TOKEN_HEADER, copyleaksConfigured, validCopyleaksToken } from '../lib/copyleaks';
-import { liveConfigured, parseRoomName, secondsBetween, verifyWebhook } from '../lib/livekit';
+import { ACTIVE_ENROLLMENT, isAdminRole } from '../lib/access';
+import { closeRoom, liveConfigured, parseRoomName, removeFromRoom, secondsBetween, verifyWebhook } from '../lib/livekit';
 
 // Inbound callbacks from third-party services. These must be mounted BEFORE the global JSON
 // parser: the HMAC covers the exact bytes received, so each route reads the raw body itself.
@@ -204,6 +205,21 @@ router.post(
   }
 );
 
+/** Whether a person may (still) be in a course's live classes: its staff, administrators and enrolled learners. */
+async function mayAttend(userId: string, courseId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, status: true } });
+  if (!user || user.status !== 'ACTIVE') return false;
+  if (isAdminRole(user.role)) return true;
+  const course = await prisma.course.findFirst({
+    where: {
+      id: courseId,
+      OR: [{ enrollments: { some: { userId, status: { in: [...ACTIVE_ENROLLMENT] } } } }, { instructors: { some: { userId } } }],
+    },
+    select: { id: true },
+  });
+  return !!course;
+}
+
 /**
  * POST /api/v1/integrations/livekit
  * Webhooks from the LiveKit media server. The Authorization header is a JWT signed with our API
@@ -227,7 +243,7 @@ router.post('/livekit', express.raw({ type: '*/*', limit: '256kb' }), async (req
     const room = parseRoomName(event.room?.name ?? '');
     if (!room) return res.json({ ok: true, ignored: 'unknown room' }); // not one of ours
     const at = event.createdAt ? new Date(Number(event.createdAt) * 1000) : new Date();
-    const when = Number.isNaN(at.getTime()) ? new Date() : at;
+    const reported = Number.isNaN(at.getTime()) ? new Date() : at;
 
     return await runWithTenant(room.tenantId, async () => {
       const session = await prisma.liveSession.findFirst({
@@ -235,8 +251,20 @@ router.post('/livekit', express.raw({ type: '*/*', limit: '256kb' }), async (req
       });
       if (!session) return res.json({ ok: true, ignored: 'unknown session' });
       const userId = event.participant?.identity;
+      // Time after the end of the class never counts as attendance.
+      const when = session.endedAt && reported > session.endedAt ? session.endedAt : reported;
 
       if (event.event === 'participant_joined' && userId) {
+        // A join token can outlive the class by a few minutes, and entering makes the media server open the room again.
+        if (session.status !== 'LIVE') {
+          closeRoom(session.roomName);
+          return res.json({ ok: true, ignored: 'class is not live' });
+        }
+        // Or the person was taken off the course after getting theirs.
+        if (!(await mayAttend(userId, session.courseId))) {
+          removeFromRoom(session.roomName, userId);
+          return res.json({ ok: true, ignored: 'not in this course' });
+        }
         const known = await prisma.user.findFirst({ where: { id: userId, tenantId: room.tenantId }, select: { id: true } });
         if (known) {
           // Active from now; the join count was recorded when the token was issued.

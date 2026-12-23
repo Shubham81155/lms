@@ -299,7 +299,15 @@ describe('single sign-on', () => {
     const { resolveSsoUser } = await import('../src/lib/sso-user.js');
     const sign = (email: string) =>
       runWithTenant('t-h', () =>
-        resolveSsoUser({ tenantId: 't-h', provider: 'SAML', subject: null, email, emailTrusted: true, allowedDomains: [] })
+        resolveSsoUser({
+          tenantId: 't-h',
+          provider: 'SAML',
+          issuer: 'https://idp.example',
+          subject: null,
+          email,
+          emailTrusted: true,
+          allowedDomains: [],
+        })
       );
     expect(await sign('boss@x.edu')).toMatchObject({ ok: false });
     expect(await sign('s1@x.edu')).toMatchObject({ ok: true, user: { id: 's1' } });

@@ -27,8 +27,9 @@ export function computeGst(
   const taxablePaise = Math.round((totalPaise * 100) / (100 + gstRatePercent));
   const tax = totalPaise - taxablePaise;
   if (!buyerStateCode || buyerStateCode === sellerStateCode) {
-    const cgstPaise = Math.floor(tax / 2);
-    return { taxablePaise, cgstPaise, sgstPaise: tax - cgstPaise, igstPaise: 0, totalPaise, gstRatePercent };
+    // CGST and SGST must be equal: an odd paisa of tax goes to the taxable value, so the parts still add up.
+    const half = Math.floor(tax / 2);
+    return { taxablePaise: totalPaise - 2 * half, cgstPaise: half, sgstPaise: half, igstPaise: 0, totalPaise, gstRatePercent };
   }
   return { taxablePaise, cgstPaise: 0, sgstPaise: 0, igstPaise: tax, totalPaise, gstRatePercent };
 }
@@ -40,7 +41,8 @@ export function financialYear(date: Date): string {
   return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
 }
 
-export const formatInvoiceNumber = (fy: string, seq: number) => `INV/${fy}/${String(seq).padStart(6, '0')}`;
+/** "INV/26-27/000001": a GST invoice number may have at most 16 characters (CGST Rules, rule 46(b)). */
+export const formatInvoiceNumber = (fy: string, seq: number) => `INV/${fy.slice(2)}/${String(seq).padStart(6, '0')}`;
 
 /**
  * The next invoice number of the financial year. One atomic upsert, so concurrent invoices get distinct, gapless
@@ -85,7 +87,37 @@ export interface InvoiceForPdf extends GstSplit {
 
 // ---------------------------------------------------------------- PDF (one page of Helvetica text, no dependency)
 
-const pdfText = (s: string) => s.replace(/[^\x20-\x7e]/g, '?').replace(/([\\()])/g, '\\$1');
+// The built-in fonts cover Latin-1 (accented Western names). Other scripts, such as Devanagari, would need an
+// embedded font with shaping; their characters print as "?".
+const LOOKALIKE: Record<string, string> = {
+  '\u2018': "'",
+  '\u2019': "'",
+  '\u201c': '"',
+  '\u201d': '"',
+  '\u2013': '-',
+  '\u2014': '-',
+  '\u20b9': 'Rs.',
+};
+const pdfText = (s: string) =>
+  s
+    .normalize('NFC')
+    .replace(/[\u2018\u2019\u201c\u201d\u2013\u2014\u20b9]/g, (c) => LOOKALIKE[c])
+    .replace(/[^\x20-\x7e\xa0-\xff]/gu, '?')
+    .replace(/([\\()])/g, '\\$1');
+
+/** Breaks a line at spaces so it stays on the page (Helvetica averages about half its size per character). */
+function wrapText(text: string, size: number): string[] {
+  const max = Math.floor(495 / (size * 0.55));
+  const out: string[] = [];
+  let rest = text;
+  while (rest.length > max) {
+    const space = rest.lastIndexOf(' ', max);
+    const at = space > 0 ? space : max;
+    out.push(rest.slice(0, at));
+    rest = rest.slice(at).trimStart();
+  }
+  return [...out, rest];
+}
 
 /** A one-page PDF of text lines: `size` and `y` per line, left margin 50. */
 export function textPdf(lines: { text: string; size?: number; bold?: boolean }[]): Buffer {
@@ -93,15 +125,17 @@ export function textPdf(lines: { text: string; size?: number; bold?: boolean }[]
   let content = '';
   for (const l of lines) {
     const size = l.size ?? 10;
-    y -= size + 5;
-    content += `BT /${l.bold ? 'F2' : 'F1'} ${size} Tf 50 ${y} Td (${pdfText(l.text)}) Tj ET\n`;
+    for (const text of wrapText(l.text, size)) {
+      y -= size + 5;
+      content += `BT /${l.bold ? 'F2' : 'F1'} ${size} Tf 50 ${y} Td (${pdfText(text)}) Tj ET\n`;
+    }
   }
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
     `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}endstream`,
   ];
   let out = '%PDF-1.4\n';

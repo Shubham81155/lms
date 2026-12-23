@@ -1,4 +1,4 @@
-import { runWithTenant } from '@enterprise-lms/database';
+import { runWithTenant, type Notification } from '@enterprise-lms/database';
 import { config } from '../config';
 import { basePrisma, prisma } from './prisma';
 import { logger } from './logger';
@@ -7,13 +7,18 @@ import { hourInZone, inQuietHours } from './notify';
 import { tenantUrl } from './tenant-url';
 
 // Sends the e-mails queued by notify() (emailStatus = PENDING). Safe to run on several instances at
-// once: each notification is claimed with a conditional update before it is sent, so it goes out
-// at most once per attempt, and a crash after the claim costs one retry, never a duplicate.
+// once: each notification is claimed (emailClaimedAt) with a conditional update before it is sent, and nobody else
+// takes it while the claim is fresh. A failed attempt releases the claim; one left by a process that died goes
+// stale after CLAIM_STALE_MS and is tried again (the only case in which a mail could go out twice).
 
 export const MAX_ATTEMPTS = 5;
 /** A queued e-mail that has waited this long (stuck behind quiet hours or failures) is dropped as stale. */
 export const EXPIRE_AFTER_MS = 48 * 3_600_000;
 const DEFAULT_BATCH = 100;
+/** After this a claim counts as abandoned. Far longer than a send can take. */
+export const CLAIM_STALE_MS = 15 * 60_000;
+/** Rows read per query while looking for mail that can go out now. */
+const PAGE = 200;
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -56,51 +61,93 @@ async function processTenant(
   batch: number,
   totals: DispatchResult
 ) {
-  const pending = await prisma.notification.findMany({
-    where: { emailStatus: 'PENDING' },
-    orderBy: { createdAt: 'asc' },
-    take: batch,
-  });
+  const started = Date.now();
+  /** `now` moved on by the time this round has taken, so a claim made late in a long round is not born stale. */
+  const clock = () => new Date(now.getTime() + (Date.now() - started));
+  const unclaimed = () => ({ OR: [{ emailClaimedAt: null }, { emailClaimedAt: { lt: new Date(clock().getTime() - CLAIM_STALE_MS) } }] });
 
-  for (const n of pending) {
-    const drop = () => prisma.notification.updateMany({ where: { id: n.id, emailStatus: 'PENDING' }, data: { emailStatus: 'NONE' } });
-
-    if (now.getTime() - n.createdAt.getTime() > EXPIRE_AFTER_MS) {
-      await drop();
-      totals.dropped++;
-      continue;
-    }
+  const loadRecipient = async (userId: string) => {
     const [user, prefs] = await Promise.all([
-      prisma.user.findFirst({ where: { id: n.userId }, select: { email: true, status: true } }),
-      prisma.notificationPreference.findUnique({ where: { userId: n.userId } }),
+      prisma.user.findFirst({ where: { id: userId }, select: { email: true, status: true } }),
+      prisma.notificationPreference.findUnique({ where: { userId } }),
     ]);
-    if (!user || user.status !== 'ACTIVE' || prefs?.emailEnabled === false) {
-      await drop();
-      totals.dropped++;
-      continue;
-    }
-    if (prefs && inQuietHours(hourInZone(now, prefs.timezone), prefs.quietStartHour, prefs.quietEndHour)) {
-      totals.held++;
-      continue;
-    }
+    return { user, prefs };
+  };
+  const recipients = new Map<string, Awaited<ReturnType<typeof loadRecipient>>>();
 
-    // Claim this attempt; if another instance got there first, skip.
-    const claimed = await prisma.notification.updateMany({
-      where: { id: n.id, emailStatus: 'PENDING', emailAttempts: n.emailAttempts },
-      data: { emailAttempts: n.emailAttempts + 1 },
+  // Oldest first, page by page. Mail held for quiet hours is passed over and does not use up the batch, so it
+  // cannot keep other people's mail waiting.
+  let after: { createdAt: Date; id: string } | null = null;
+  let left = batch;
+  while (left > 0) {
+    const page: Notification[] = await prisma.notification.findMany({
+      where: {
+        emailStatus: 'PENDING',
+        AND: [
+          unclaimed(),
+          ...(after ? [{ OR: [{ createdAt: { gt: after.createdAt } }, { createdAt: after.createdAt, id: { gt: after.id } }] }] : []),
+        ],
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: PAGE,
     });
-    if (claimed.count !== 1) continue;
+    for (const n of page) {
+      if (left <= 0) return;
+      after = { createdAt: n.createdAt, id: n.id };
+      const settle = (emailStatus: 'NONE' | 'FAILED') =>
+        prisma.notification.updateMany({ where: { id: n.id, emailStatus: 'PENDING', ...unclaimed() }, data: { emailStatus } });
 
-    try {
-      await sendMail({ to: user.email, ...renderEmail(n, tenant.name, tenantUrl(tenant)) });
-      await prisma.notification.update({ where: { id: n.id }, data: { emailStatus: 'SENT', emailedAt: new Date() } });
+      if (now.getTime() - n.createdAt.getTime() > EXPIRE_AFTER_MS) {
+        await settle('NONE');
+        totals.dropped++;
+        continue;
+      }
+      if (n.emailAttempts >= MAX_ATTEMPTS) {
+        // Its last attempt never reported back.
+        await settle('FAILED');
+        continue;
+      }
+      let to = recipients.get(n.userId);
+      if (!to) recipients.set(n.userId, (to = await loadRecipient(n.userId)));
+      const { user, prefs } = to;
+      if (!user || user.status !== 'ACTIVE' || prefs?.emailEnabled === false) {
+        await settle('NONE');
+        totals.dropped++;
+        continue;
+      }
+      if (prefs && inQuietHours(hourInZone(now, prefs.timezone), prefs.quietStartHour, prefs.quietEndHour)) {
+        totals.held++;
+        continue;
+      }
+
+      // Claim this attempt; if another instance got there first, skip.
+      const claimed = await prisma.notification.updateMany({
+        where: { id: n.id, emailStatus: 'PENDING', emailAttempts: n.emailAttempts, ...unclaimed() },
+        data: { emailAttempts: n.emailAttempts + 1, emailClaimedAt: clock() },
+      });
+      if (claimed.count !== 1) continue;
+      left--;
+
+      try {
+        await sendMail({ to: user.email, ...renderEmail(n, tenant.name, tenantUrl(tenant)) });
+      } catch (err) {
+        const exhausted = n.emailAttempts + 1 >= MAX_ATTEMPTS;
+        logger.warn({ err, notificationId: n.id, attempt: n.emailAttempts + 1, exhausted }, 'notification e-mail failed');
+        await prisma.notification.updateMany({
+          where: { id: n.id },
+          data: { emailClaimedAt: null, ...(exhausted ? { emailStatus: 'FAILED' } : {}) },
+        });
+        totals.failed++;
+        continue;
+      }
+      // updateMany: the person may have deleted the notification meanwhile.
+      await prisma.notification.updateMany({
+        where: { id: n.id },
+        data: { emailStatus: 'SENT', emailedAt: new Date(), emailClaimedAt: null },
+      });
       totals.sent++;
-    } catch (err) {
-      const exhausted = n.emailAttempts + 1 >= MAX_ATTEMPTS;
-      logger.warn({ err, notificationId: n.id, attempt: n.emailAttempts + 1, exhausted }, 'notification e-mail failed');
-      if (exhausted) await prisma.notification.update({ where: { id: n.id }, data: { emailStatus: 'FAILED' } });
-      totals.failed++;
     }
+    if (page.length < PAGE) return;
   }
 }
 

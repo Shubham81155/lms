@@ -84,7 +84,7 @@ function toScim(u: Prisma.UserGetPayload<{ select: typeof SELECT }>, req: Reques
   return {
     schemas: [USER_SCHEMA],
     id: u.id,
-    ...(u.idpSubjectId ? { externalId: u.idpSubjectId } : {}),
+    ...(u.scimExternalId ? { externalId: u.scimExternalId } : {}),
     userName: u.email,
     name: { givenName: u.firstName, familyName: u.lastName, formatted: `${u.firstName} ${u.lastName}` },
     emails: [{ value: u.email, primary: true }],
@@ -108,7 +108,7 @@ const SELECT = {
   lastName: true,
   status: true,
   role: true,
-  idpSubjectId: true,
+  scimExternalId: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -137,7 +137,7 @@ router.get(
     if (req.query.filter) {
       const m = /^(userName|externalId)\s+eq\s+"([^"]{1,254})"$/i.exec(String(req.query.filter).trim());
       if (!m) throw new ScimError(400, 'Only "userName eq" and "externalId eq" filters are supported', 'invalidFilter');
-      where = m[1].toLowerCase() === 'username' ? { ...where, email: m[2].toLowerCase() } : { ...where, idpSubjectId: m[2] };
+      where = m[1].toLowerCase() === 'username' ? { ...where, email: m[2].toLowerCase() } : { ...where, scimExternalId: m[2] };
     }
     const [rows, total] = await Promise.all([
       prisma.user.findMany({ where, orderBy: { createdAt: 'asc' }, skip: start - 1, take: count, select: SELECT }),
@@ -185,7 +185,7 @@ router.post(
           passwordHash: null, // sign in through the IdP
           emailVerified: true,
           idpProvider: 'SCIM',
-          idpSubjectId: b.externalId ?? null,
+          scimExternalId: b.externalId || null,
         },
         select: SELECT,
       })
@@ -229,7 +229,7 @@ router.put(
     const updated = await updateUser(u, req.tenantId!, {
       ...(b.name?.givenName ? { firstName: b.name.givenName.trim() } : {}),
       ...(b.name?.familyName ? { lastName: b.name.familyName.trim() } : {}),
-      ...(b.externalId !== undefined ? { idpSubjectId: b.externalId } : {}),
+      ...(b.externalId !== undefined ? { scimExternalId: b.externalId || null } : {}),
       // Directories resend `active` with every profile change; only a real change may end the person's sessions.
       ...(b.active !== undefined && statusOf(b.active) !== u.status ? { status: statusOf(b.active), tokenVersion: { increment: 1 } } : {}),
     });
@@ -270,7 +270,7 @@ router.patch(
           if (status !== u.status) Object.assign(data, { status, tokenVersion: { increment: 1 } });
         } else if (path === 'name.givenName' && typeof v === 'string') data.firstName = v.trim();
         else if (path === 'name.familyName' && typeof v === 'string') data.lastName = v.trim();
-        else if (path === 'externalId' && typeof v === 'string') data.idpSubjectId = v;
+        else if (path === 'externalId' && typeof v === 'string') data.scimExternalId = v || null;
         else if (path === 'name' && v && typeof v === 'object') {
           const o = v as { givenName?: unknown; familyName?: unknown };
           if (typeof o.givenName === 'string') data.firstName = o.givenName.trim();

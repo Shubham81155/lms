@@ -3,6 +3,7 @@ import { withSeat } from './features';
 import { HttpError } from './http';
 import { logAuditEvent } from './audit';
 import { dispatchWebhook } from './webhooks';
+import { isSupportAccount } from './support-access';
 
 // Account matching shared by every single sign-on protocol (OIDC and SAML). By default SSO only signs in
 // people who already exist in the tenant. An organisation can let it create a learner account at someone's
@@ -13,6 +14,8 @@ export type SsoProvider = 'OIDC' | 'SAML';
 export interface SsoIdentity {
   tenantId: string;
   provider: SsoProvider;
+  /** The provider itself (OIDC issuer or SAML entity id). A subject means something only together with it. */
+  issuer: string;
   /** The provider's stable identifier for the person, or null when it is not stable (transient SAML NameID). */
   subject: string | null;
   email?: string | null;
@@ -39,7 +42,7 @@ export type SsoResolution =
  * Maps a verified identity to a local account. A bound subject is authoritative. Otherwise the
  * account is found by trusted e-mail. An account already bound to a *different* identity from the
  * same provider is never rebound, but one provisioned by SCIM (which only carries the directory's
- * external id) or previously bound through the other protocol (the tenant changed IdP) may be.
+ * external id), or previously bound to another provider (the tenant changed IdP), may be.
  */
 export async function resolveSsoUser(id: SsoIdentity): Promise<SsoResolution> {
   const email = id.email?.toLowerCase().trim() || undefined;
@@ -50,7 +53,17 @@ export async function resolveSsoUser(id: SsoIdentity): Promise<SsoResolution> {
       return { ok: false, reason: 'email domain not allowed' };
   }
 
+  if (email && isSupportAccount(email)) return { ok: false, reason: 'the support account cannot use single sign-on' };
+
+  const issuer = sameIssuer(id.issuer);
   let user = id.subject ? await prisma.user.findFirst({ where: { tenantId: id.tenantId, idpSubjectId: id.subject } }) : null;
+  // The same subject from a provider the organisation has left is somebody else.
+  if (user && user.idpProvider === id.provider && (issuerOf(user) ?? issuer) !== issuer) user = null;
+  // A directory may use the sign-in subject as its external id: then it names the person before any e-mail does.
+  if (!user && id.subject)
+    user = await prisma.user.findFirst({
+      where: { tenantId: id.tenantId, scimExternalId: id.subject, idpProvider: 'SCIM', idpSubjectId: null },
+    });
   if (!user) {
     if (!email || !id.emailTrusted) return { ok: false, reason: 'no verified email' };
     user = await prisma.user.findFirst({ where: { tenantId: id.tenantId, email } });
@@ -58,15 +71,23 @@ export async function resolveSsoUser(id: SsoIdentity): Promise<SsoResolution> {
       if (!id.autoCreate || id.allowedDomains.length === 0) return { ok: false, reason: 'no matching account' };
       return createSsoUser(id, email);
     }
-    if (id.subject && user.idpSubjectId && user.idpSubjectId !== id.subject && user.idpProvider === id.provider) {
+    if (
+      id.subject &&
+      user.idpSubjectId &&
+      user.idpSubjectId !== id.subject &&
+      user.idpProvider === id.provider &&
+      (issuerOf(user) ?? issuer) === issuer
+    ) {
       return { ok: false, reason: 'account is bound to a different identity' };
     }
   }
   // The identity provider is chosen by a TENANT_ADMIN, who must not gain a role above their own by vouching for it.
+  if (isSupportAccount(user.email)) return { ok: false, reason: 'the support account cannot use single sign-on' };
   if (user.role === 'SUPER_ADMIN') return { ok: false, reason: 'super administrators cannot use single sign-on' };
   if (user.status !== 'ACTIVE') return { ok: false, reason: `account is ${user.status.toLowerCase()}` };
   if (user.lockedUntil && user.lockedUntil > new Date()) return { ok: false, reason: 'account locked' };
 
+  if (id.subject) await releaseOldBinding(id, issuer, user.id);
   await prisma.user.update({
     where: { id: user.id },
     data: {
@@ -74,10 +95,25 @@ export async function resolveSsoUser(id: SsoIdentity): Promise<SsoResolution> {
       failedLoginCount: 0,
       emailVerified: true,
       // A transient identifier is not stored: it would differ on the next sign-in.
-      ...(id.subject ? { idpProvider: id.provider, idpSubjectId: id.subject } : {}),
+      ...(id.subject ? { idpProvider: id.provider, idpSubjectId: id.subject, idpIssuer: sameIssuer(id.issuer) } : {}),
     },
   });
   return { ok: true, user };
+}
+
+const sameIssuer = (issuer: string) => issuer.replace(/\/+$/, '');
+
+/** The provider an account is bound to. Null for a binding made before it was recorded: treated as the current one. */
+function issuerOf(u: { idpIssuer: string | null; idpSubjectId: string | null }): string | null {
+  const issuer = u.idpIssuer ?? /^saml:([^|]*)\|/.exec(u.idpSubjectId ?? '')?.[1];
+  return issuer === undefined ? null : sameIssuer(issuer);
+}
+
+/** Frees a subject still held by someone bound to a provider the organisation has left (a subject is unique here). */
+async function releaseOldBinding(id: SsoIdentity, issuer: string, exceptUserId?: string) {
+  const holder = await prisma.user.findFirst({ where: { tenantId: id.tenantId, idpSubjectId: id.subject } });
+  if (!holder || holder.id === exceptUserId || (issuerOf(holder) ?? issuer) === issuer) return;
+  await prisma.user.updateMany({ where: { id: holder.id, idpSubjectId: id.subject }, data: { idpSubjectId: null, idpIssuer: null } });
 }
 
 /** Given and family name from the provider, or a full name split at its last space. */
@@ -100,6 +136,7 @@ const clean = (v: string | null | undefined, max = 100) => v?.replace(/\s+/g, ' 
 async function createSsoUser(id: SsoIdentity, email: string): Promise<SsoResolution> {
   let user;
   try {
+    if (id.subject) await releaseOldBinding(id, sameIssuer(id.issuer));
     // The seat check and the insert are one transaction, so two first sign-ins cannot both take the last seat.
     user = await withSeat(id.tenantId, (tx) =>
       tx.user.create({
@@ -113,7 +150,7 @@ async function createSsoUser(id: SsoIdentity, email: string): Promise<SsoResolut
           passwordHash: null, // signs in through the identity provider
           emailVerified: true,
           lastLoginAt: new Date(),
-          ...(id.subject ? { idpProvider: id.provider, idpSubjectId: id.subject } : {}),
+          ...(id.subject ? { idpProvider: id.provider, idpSubjectId: id.subject, idpIssuer: sameIssuer(id.issuer) } : {}),
         },
       })
     );

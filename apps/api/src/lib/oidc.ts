@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
-import { assertSafeWebhookTarget, assertSafeWebhookUrl as assertSafeUrl } from './webhooks';
+import { assertSafeWebhookUrl as assertSafeUrl, safeRequest } from './webhooks';
 
 // OpenID Connect authorization-code flow with PKCE, as a relying party. Only what a login needs:
 // discovery, the code exchange, and strict ID-token validation. Failures throw OidcError; callers
@@ -20,8 +20,7 @@ const TIMEOUT_MS = 5000;
 const normalise = (u: string) => u.replace(/\/+$/, '');
 
 async function getJson(url: string): Promise<unknown> {
-  await assertSafeWebhookTarget(url);
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error', headers: { accept: 'application/json' } });
+  const res = await safeRequest(url, { timeoutMs: TIMEOUT_MS, headers: { accept: 'application/json' } });
   if (!res.ok) throw new OidcError(`GET ${new URL(url).pathname} -> ${res.status}`);
   return res.json();
 }
@@ -103,11 +102,9 @@ export async function exchangeCode(
   d: Discovery,
   p: { clientId: string; clientSecret: string; redirectUri: string; code: string; verifier: string }
 ): Promise<string> {
-  await assertSafeWebhookTarget(d.token_endpoint);
-  const res = await fetch(d.token_endpoint, {
+  const res = await safeRequest(d.token_endpoint, {
     method: 'POST',
-    redirect: 'error',
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    timeoutMs: TIMEOUT_MS,
     headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
     body: new URLSearchParams({
       grant_type: 'authorization_code',
@@ -116,10 +113,10 @@ export async function exchangeCode(
       client_id: p.clientId,
       client_secret: p.clientSecret,
       code_verifier: p.verifier,
-    }),
+    }).toString(),
   });
   if (!res.ok) throw new OidcError(`token endpoint -> ${res.status}`);
-  const body = (await res.json()) as { id_token?: string };
+  const body = res.json() as { id_token?: string };
   if (!body.id_token) throw new OidcError('no id_token in the token response');
   return body.id_token;
 }

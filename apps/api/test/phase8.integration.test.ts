@@ -405,17 +405,17 @@ describe('student to-do list', () => {
     await admin.assignment.create({ data: { id: 't-mit', tenantId: 't-m', courseId: 'cm', title: 'MIT only', instructions: 'x' } });
   });
 
-  it('lists the learner’s own upcoming work, soonest first, with quizzes after assignments', async () => {
+  it('lists the learner’s own upcoming work, soonest first, then undated, with work already handed in last', async () => {
     const res = await (await login('s1')).get('/api/v1/enrollments/todo');
     expect(res.status).toBe(200);
     expect(res.body.data.map((i: { title: string }) => i.title)).toEqual([
       'Late lab',
       'Essay A',
-      'Pending essay',
       'Essay B',
-      'Reading response',
       'Quiz A',
       'Quiz D',
+      'Reading response',
+      'Pending essay',
     ]);
     const by = Object.fromEntries(res.body.data.map((i: { title: string }) => [i.title, i]));
     expect(by['Late lab']).toMatchObject({ type: 'ASSIGNMENT', overdue: true, submitted: false, course: { code: 'C1' } });

@@ -206,8 +206,10 @@ const UserEnrollment = EnrollmentRecord.extend({
 });
 
 const CertificateVerification = z.object({
-  /** False once the certificate has expired. */
+  /** False once the certificate has expired or was revoked. */
   valid: z.boolean(),
+  /** True when the result it certified no longer stands. */
+  revoked: z.boolean(),
   certificateNumber: z.string(),
   issuedAt: z.string(),
   expiresAt: z.string().nullable(),

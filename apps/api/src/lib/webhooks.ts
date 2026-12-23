@@ -1,5 +1,8 @@
 import crypto from 'crypto';
+import http from 'http';
+import https from 'https';
 import net from 'net';
+import type { LookupAddress } from 'dns';
 import dns from 'dns/promises';
 import { runWithTenant } from '@enterprise-lms/database';
 import { prisma, basePrisma } from './prisma';
@@ -23,35 +26,51 @@ const PRIVATE_V4 = [
   /^2(2[4-9]|[3-5]\d)\./, // IETF protocol, benchmarking, multicast and reserved
 ];
 
-/** True for an address no tenant-supplied URL may reach: loopback, private, link-local, unspecified, mapped forms of those. */
+/** The eight 16-bit groups of an IPv6 address (dotted IPv4 tails included), or null when it is not one. */
+function ipv6Groups(ip: string): number[] | null {
+  if (!net.isIPv6(ip)) return null;
+  let text = ip.split('%')[0];
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(1).map(Number);
+    text = `${text.slice(0, dotted.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const parse = (s: string) => (s ? s.split(':').map((g) => parseInt(g, 16)) : []);
+  const [head, tail] = text.split('::');
+  if (tail === undefined) return parse(head);
+  const left = parse(head);
+  const right = parse(tail);
+  return [...left, ...new Array<number>(8 - left.length - right.length).fill(0), ...right];
+}
+
+const asIpv4 = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+
+/**
+ * True for an address no tenant-supplied URL may reach: loopback, private, link-local, unspecified, multicast, and
+ * every IPv6 form that carries such an IPv4 address (mapped, compatible, translated, NAT64, 6to4).
+ */
 export function isBlockedIp(ip: string): boolean {
   const host = ip.replace(/^\[|\]$/g, '').toLowerCase();
   if (net.isIPv4(host)) return PRIVATE_V4.some((r) => r.test(host));
-  if (!net.isIPv6(host)) return false;
-  // IPv4-mapped (::ffff:127.0.0.1, or ::ffff:7f00:1 as the URL parser writes it) is judged as the IPv4 address.
-  const mapped = host.match(/^(?:0{0,4}:){2,5}ffff:(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/);
-  if (mapped) {
-    if (mapped[1]) return isBlockedIp(mapped[1]);
-    const hi = parseInt(mapped[2], 16);
-    const lo = parseInt(mapped[3], 16);
-    return isBlockedIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  const g = ipv6Groups(host);
+  if (!g) return false;
+  const zeros = (n: number) => g.slice(0, n).every((x) => x === 0);
+  if (zeros(6)) return true; // ::, ::1 and the deprecated IPv4-compatible ::a.b.c.d
+  if (zeros(5) && g[5] === 0xffff) return isBlockedIp(asIpv4(g[6], g[7])); // IPv4-mapped
+  if (zeros(4) && g[4] === 0xffff && g[5] === 0) return isBlockedIp(asIpv4(g[6], g[7])); // IPv4-translated
+  if (g[0] === 0x64 && g[1] === 0xff9b) {
+    // NAT64: the well-known prefix is judged by the IPv4 address it reaches; the local-use one is private.
+    return g.slice(2, 6).some((x) => x !== 0) || isBlockedIp(asIpv4(g[6], g[7]));
   }
-  const groups = host.split(':');
-  const allZeroExceptLast = /^[0:]*$/.test(host.replace(/:[0-9a-f]{1,4}$/, '')) || host === '::';
-  return (
-    host === '::' ||
-    host === '::1' ||
-    (allZeroExceptLast && groups.length > 2) ||
-    /^f[cd]/.test(host) ||
-    /^fe[89ab]/.test(host) ||
-    host.startsWith('ff')
-  );
+  if (g[0] === 0x2002) return isBlockedIp(asIpv4(g[1], g[2])); // 6to4
+  if (g[0] === 0x2001 && g[1] === 0) return true; // Teredo
+  return (g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xff80) === 0xfe80 || (g[0] & 0xff00) === 0xff00;
 }
 
 /**
  * Basic SSRF guard for tenant-supplied URLs: https only in production, and no literal loopback /
- * private / link-local addresses or localhost names. (DNS rebinding needs an egress proxy; this is
- * the application-level layer.) Tests may target loopback.
+ * private / link-local addresses or localhost names. What a name resolves to is checked, and pinned, by
+ * safeRequest(). Tests may target loopback.
  */
 export function assertSafeWebhookUrl(raw: string): void {
   let u: URL;
@@ -73,14 +92,84 @@ export function assertSafeWebhookUrl(raw: string): void {
   if (isBlockedIp(host)) throw new Error('Webhook URL host is not allowed');
 }
 
-/** The same guard plus DNS: every address the name resolves to must be allowed (not for tests, which target loopback). */
-export async function assertSafeWebhookTarget(raw: string): Promise<void> {
+/** The addresses a tenant-supplied URL may be connected to. Throws when any is not allowed, or the name does not resolve. */
+async function allowedAddresses(raw: string): Promise<LookupAddress[]> {
   assertSafeWebhookUrl(raw);
-  if (config.NODE_ENV === 'test') return;
   const host = new URL(raw).hostname.replace(/^\[|\]$/g, '');
-  if (net.isIP(host)) return;
-  const found = await dns.lookup(host, { all: true }).catch(() => []);
-  if (found.some((a) => isBlockedIp(a.address))) throw new Error('Webhook URL host is not allowed');
+  const family = net.isIP(host);
+  if (family) return [{ address: host, family }];
+  let found: LookupAddress[];
+  try {
+    found = await dns.lookup(host, { all: true });
+  } catch {
+    found = [];
+  }
+  if (found.length === 0) throw new Error('Webhook URL host could not be resolved');
+  // Tests target loopback.
+  if (config.NODE_ENV !== 'test' && found.some((a) => isBlockedIp(a.address))) throw new Error('Webhook URL host is not allowed');
+  return found;
+}
+
+/** The same guard plus DNS: every address the name resolves to must be allowed. */
+export async function assertSafeWebhookTarget(raw: string): Promise<void> {
+  await allowedAddresses(raw);
+}
+
+export interface SafeResponse {
+  status: number;
+  ok: boolean;
+  text(): string;
+  json(): unknown;
+}
+
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+
+/**
+ * An HTTP request to a tenant-supplied URL. The name is resolved once and the connection goes to exactly the
+ * addresses that were checked, so a name that answers differently the second time (DNS rebinding) gains nothing.
+ * Redirects are not followed: a 3xx is simply not `ok`. Bodies over 1 MB are refused.
+ */
+export async function safeRequest(
+  raw: string,
+  opts: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number } = {}
+): Promise<SafeResponse> {
+  const addresses = await allowedAddresses(raw);
+  const lookup: net.LookupFunction = (_host, options, cb) => {
+    if (options.all) return cb(null, addresses);
+    const pick = addresses.find((a) => !options.family || a.family === options.family) ?? addresses[0];
+    return cb(null, pick.address, pick.family);
+  };
+  const url = new URL(raw);
+  const body = opts.body === undefined ? undefined : Buffer.from(opts.body);
+  return new Promise((resolve, reject) => {
+    const req = (url.protocol === 'https:' ? https : http).request(
+      url,
+      {
+        method: opts.method ?? 'GET',
+        headers: { ...opts.headers, ...(body ? { 'content-length': String(body.length) } : {}) },
+        lookup,
+        agent: false, // never a pooled connection made for someone else's check
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 5000),
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on('data', (c: Buffer) => {
+          size += c.length;
+          if (size > MAX_RESPONSE_BYTES) res.destroy(new Error('The response is too large'));
+          else chunks.push(c);
+        });
+        res.on('error', reject);
+        res.on('end', () => {
+          const status = res.statusCode ?? 0;
+          const text = Buffer.concat(chunks).toString('utf8');
+          resolve({ status, ok: status >= 200 && status < 300, text: () => text, json: () => JSON.parse(text) });
+        });
+      }
+    );
+    req.on('error', reject);
+    req.end(body);
+  });
 }
 
 const ENCRYPTED_SECRET_PATTERN = /^[0-9a-f]{32}:[0-9a-f]{32}:[0-9a-f]+$/i;
@@ -120,11 +209,9 @@ async function deliver(
   let statusCode: number | null = null;
   let error: string | null = null;
   try {
-    await assertSafeWebhookTarget(endpoint.url);
     const signingSecret = resolveWebhookSecret(endpoint.secret);
-    const res = await fetch(endpoint.url, {
+    const res = await safeRequest(endpoint.url, {
       method: 'POST',
-      redirect: 'manual',
       headers: {
         'content-type': 'application/json',
         'x-lms-event': event,
@@ -133,7 +220,6 @@ async function deliver(
         'x-lms-attempt': String(attempt),
       },
       body,
-      signal: AbortSignal.timeout(5000),
     });
     statusCode = res.status;
     if (!res.ok) error = `HTTP ${res.status}`;

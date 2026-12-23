@@ -6,7 +6,7 @@ import path from 'path';
 import { Transform, type Readable } from 'stream';
 import { pipeline } from 'stream/promises';
 import type { Request } from 'express';
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { config } from '../config';
 import { HttpError } from './http';
@@ -51,6 +51,8 @@ export interface StorageDriver {
   /** A short-lived direct download link, or null when downloads must stream through the API (local). */
   signedDownloadUrl(key: string, opts: { filename: string; contentType: string; inline: boolean }): Promise<string | null>;
   delete(key: string): Promise<void>;
+  /** Duplicates stored bytes without passing them through this server, where the store can do that. */
+  copy?(fromKey: string, toKey: string): Promise<void>;
 }
 
 /** Keys are generated here (tenant/uuid); anything else is refused so a key can never escape the folder. */
@@ -92,6 +94,11 @@ class LocalDriver implements StorageDriver {
   }
   async delete(key: string) {
     await rm(this.file(key), { force: true });
+  }
+  async copy(fromKey: string, toKey: string) {
+    const target = this.file(toKey);
+    await mkdir(path.dirname(target), { recursive: true });
+    await copyFile(this.file(fromKey), target);
   }
 }
 
@@ -140,6 +147,11 @@ class S3Driver implements StorageDriver {
   async delete(key: string) {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: checkKey(key) }));
   }
+  async copy(fromKey: string, toKey: string) {
+    await this.client.send(
+      new CopyObjectCommand({ Bucket: this.bucket, CopySource: `${this.bucket}/${checkKey(fromKey)}`, Key: checkKey(toKey) })
+    );
+  }
 }
 
 let driver: StorageDriver | null = null;
@@ -158,8 +170,10 @@ export const setStorageDriver = (d: StorageDriver | null) => {
 };
 export const localDriver = (root: string): StorageDriver => new LocalDriver(root);
 
-/** Duplicates stored bytes under a new key (via a temporary file, so it works for every driver). */
+/** Duplicates stored bytes under a new key (via a temporary file for a driver that cannot copy by itself). */
 export async function copyStored(fromKey: string, toKey: string, contentType: string): Promise<void> {
+  const store = storage();
+  if (store.copy) return store.copy(fromKey, toKey);
   const tempPath = path.join(os.tmpdir(), `lms-copy-${randomUUID()}`);
   try {
     await pipeline(await storage().open(fromKey), createWriteStream(tempPath));

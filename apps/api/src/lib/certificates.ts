@@ -9,13 +9,14 @@ export function generateCertificateNumber(now: Date = new Date()): string {
 }
 
 /**
- * Issues the certificate for a completed enrollment. Idempotent: an enrollment has at most one.
+ * Issues the certificate for a completed enrollment. Idempotent: an enrollment has at most one, and one that
+ * was revoked becomes valid again under the same number.
  * Must run inside the tenant context of the enrollment. PDF rendering is not implemented, so
  * pdfUrl stays null; the verification URL is what a QR code should point at.
  */
 export async function issueCertificate(enrollmentId: string, tenantSlug: string) {
   const existing = await prisma.certificate.findUnique({ where: { enrollmentId } });
-  if (existing) return existing;
+  if (existing) return existing.revokedAt ? prisma.certificate.update({ where: { enrollmentId }, data: { revokedAt: null } }) : existing;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const certificateNumber = generateCertificateNumber();
@@ -36,4 +37,14 @@ export async function issueCertificate(enrollmentId: string, tenantSlug: string)
     }
   }
   throw new Error('Could not allocate a unique certificate number');
+}
+
+/** Revokes the certificates of enrollments whose result no longer stands (failed after all, or reopened). */
+export async function revokeCertificates(enrollmentIds: string[], now: Date = new Date()): Promise<number> {
+  if (enrollmentIds.length === 0) return 0;
+  const r = await prisma.certificate.updateMany({
+    where: { enrollmentId: { in: enrollmentIds }, revokedAt: null },
+    data: { revokedAt: now },
+  });
+  return r.count;
 }

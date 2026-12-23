@@ -155,7 +155,11 @@ export async function scanPendingFiles(opts: { batch?: number } = {}): Promise<S
             continue;
           }
           const scanStatus = result.infected ? 'INFECTED' : 'CLEAN';
-          await prisma.storedFile.update({ where: { id: file.id }, data: { scanStatus, scannedAt: new Date() } });
+          const scannedAt = new Date();
+          // Packages first: they must stay withdrawn after retention removes the infected zip and its record.
+          if (result.infected)
+            await prisma.scormPackage.updateMany({ where: { sourceFileId: file.id, withdrawnAt: null }, data: { withdrawnAt: scannedAt } });
+          await prisma.storedFile.update({ where: { id: file.id }, data: { scanStatus, scannedAt } });
           if (result.infected) {
             totals.infected++;
             logger.warn(

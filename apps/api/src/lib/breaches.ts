@@ -1,3 +1,4 @@
+import { SUPPORT_USER_EMAIL } from './support-access';
 import { z } from 'zod';
 import { runWithTenant, type Prisma } from '@enterprise-lms/database';
 import { config } from '../config';
@@ -182,13 +183,22 @@ export async function createBreach(
 }
 
 export async function listBreaches(tenantId: string, f: { status?: string; overdue?: string }, now = new Date()) {
-  const rows = await prisma.dataBreach.findMany({
-    where: { tenantId, ...(f.status === 'open' ? { status: { not: 'CLOSED' } } : f.status ? { status: f.status } : {}) },
-    orderBy: [{ detectedAt: 'desc' }],
-    take: 500,
-  });
-  const filtered = f.overdue === undefined ? rows : rows.filter((b) => isOverdue(b, now) === (f.overdue === 'true'));
-  return { rows: filtered, open: rows.filter((b) => b.status !== 'CLOSED').length, overdue: rows.filter((b) => isOverdue(b, now)).length };
+  const isLate = { status: { not: 'CLOSED' }, boardNotifiedAt: null, dueAt: { lte: now } };
+  // The counts describe the whole register, whatever the list is filtered by.
+  const [rows, open, overdue] = await Promise.all([
+    prisma.dataBreach.findMany({
+      where: {
+        tenantId,
+        ...(f.status === 'open' ? { status: { not: 'CLOSED' } } : f.status ? { status: f.status } : {}),
+        ...(f.overdue === 'true' ? { AND: [isLate] } : f.overdue === 'false' ? { NOT: isLate } : {}),
+      },
+      orderBy: [{ detectedAt: 'desc' }],
+      take: 500,
+    }),
+    prisma.dataBreach.count({ where: { tenantId, status: { not: 'CLOSED' } } }),
+    prisma.dataBreach.count({ where: { tenantId, ...isLate } }),
+  ]);
+  return { rows, open, overdue };
 }
 
 export async function getBreach(tenantId: string, id: string) {
@@ -292,7 +302,9 @@ export async function notifyPeople(
     where: {
       tenantId,
       erasedAt: null,
-      ...(input.audience === 'USERS' ? { id: { in: input.userIds } } : { status: { in: ['ACTIVE', 'INVITED'] } }),
+      ...(input.audience === 'USERS'
+        ? { id: { in: input.userIds } }
+        : { status: { in: ['ACTIVE', 'INVITED'] }, email: { not: SUPPORT_USER_EMAIL } }),
     },
     select: { email: true, firstName: true, isMinor: true, guardianEmail: true },
     take: 100_000,
@@ -329,7 +341,12 @@ export async function notifyPeople(
       .join('\n\n');
 
   const previous = b.peopleNotifiedAt;
-  await prisma.dataBreach.updateMany({ where: { id, tenantId }, data: { peopleNotifiedAt: now } });
+  // Claimed against the value read above, so two administrators (or a double click) cannot both send it.
+  const claim = await prisma.dataBreach.updateMany({
+    where: { id, tenantId, status: { not: 'CLOSED' }, peopleNotifiedAt: previous },
+    data: { peopleNotifiedAt: now },
+  });
+  if (claim.count !== 1) throw new HttpError(409, 'This notice is already being sent; reload the breach');
   let sent = 0;
   let failed = 0;
   for (const [to, name] of recipients) {
@@ -341,7 +358,8 @@ export async function notifyPeople(
       logger.warn({ err, tenantId, breachId: id }, 'could not send a breach notice');
     }
   }
-  if (sent === 0) await prisma.dataBreach.updateMany({ where: { id, tenantId }, data: { peopleNotifiedAt: previous } });
+  if (sent === 0)
+    await prisma.dataBreach.updateMany({ where: { id, tenantId, peopleNotifiedAt: now }, data: { peopleNotifiedAt: previous } });
   await audit(
     tenantId,
     admin.id,

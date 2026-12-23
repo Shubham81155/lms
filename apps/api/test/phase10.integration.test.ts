@@ -448,6 +448,21 @@ describe('SP-initiated sign-in', () => {
     ok(await signIn({ email: 's7@x.edu' }, { nameId: 'nid-s7' }));
   });
 
+  it('lets a bound account move when the organisation changes to another SAML provider', async () => {
+    const NEXT = 'https://next-idp.example.org/metadata';
+    await admin.samlConnection.update({ where: { tenantId: 't-h' }, data: { idpIssuer: NEXT } });
+    try {
+      ok(await signIn({ email: 'bound@x.edu' }, { issuer: NEXT, nameId: 'moved-bound' }));
+      expect(await admin.user.findUnique({ where: { id: 'bound' } })).toMatchObject({
+        idpSubjectId: `saml:${NEXT}|moved-bound`,
+        idpIssuer: NEXT,
+      });
+      refused(await signIn({ email: 'bound@x.edu' }, { issuer: NEXT, nameId: 'someone-else' }));
+    } finally {
+      await admin.samlConnection.update({ where: { tenantId: 't-h' }, data: { idpIssuer: IDP } });
+    }
+  });
+
   it('binds a SCIM-provisioned account, and moves an account over from OIDC', async () => {
     ok(await signIn({ email: 'scim@x.edu' }, { nameId: 'scim-nid' }));
     expect(await admin.user.findUnique({ where: { id: 'scim' } })).toMatchObject({
@@ -491,6 +506,23 @@ describe('responses that must be refused', () => {
     const who = (await r.agent.get('/api/v1/auth/me').set('x-tenant-id', 'harvard')).body?.user?.id;
     expect(who).not.toBe('s2'); // either refused, or the signed (teacher) identity, never the forged one
     expect(await admin.user.findUnique({ where: { id: 's2' } })).not.toMatchObject({ idpSubjectId: `saml:${IDP}|forged` });
+  });
+
+  it('goes by the request the signed assertion answers, not by the unsigned wrapper around it', async () => {
+    // A captured assertion answers its owner's request; the attacker rewrites only the Response element.
+    const mutate = (o: Opts, requestId: string): Opts => ({
+      ...o,
+      inResponseTo: '_someone-elses-request',
+      tamper: (x) => x.replace('InResponseTo="_someone-elses-request"', `InResponseTo="${requestId}"`),
+    });
+    refused(await signIn(email, {}, { mutate }));
+  });
+
+  it('accepts an assertion once', async () => {
+    const id = `_once${crypto.randomBytes(8).toString('hex')}`;
+    const o = { nameId: 'moved', id } as Opts;
+    ok(await signIn({ email: 'oidcuser@x.edu' }, o));
+    refused(await signIn({ email: 'oidcuser@x.edu' }, o));
   });
 
   it('enforces time conditions', async () => {

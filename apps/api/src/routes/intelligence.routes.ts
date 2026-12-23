@@ -8,6 +8,7 @@ import { HttpError, route } from '../lib/http';
 import { idSchema, pageMeta, paginationShape, parseBody, parseQuery } from '../lib/validate';
 import { canSeeAllCourses, isAdminRole, requireCourseStaff } from '../lib/access';
 import { isUuid } from '../lib/xapi';
+import { config } from '../config';
 import { notify } from '../lib/notify';
 import { assessProctoring, computeAtRisk } from '../lib/risk';
 import { MONITORING_BLOCKED_MESSAGE, minorMonitoringBlocked } from '../lib/guardian';
@@ -41,6 +42,7 @@ const MAX_BATCH = 50;
  * POST /api/v1/xapi/statements
  * Accepts one statement or an array. Learners may only record statements about themselves
  * (actor.mbox must be their own address); staff and admins may record on behalf of others.
+ * Nothing is accepted about a minor whose guardian has not consented (DPDP Act s.9(3)); the whole request is refused.
  * Re-sending an id with identical content is accepted idempotently; different content is a 409.
  */
 router.post(
@@ -64,13 +66,21 @@ router.post(
     const ids: string[] = [];
     let stored = 0;
 
+    const emailOf = (s: z.infer<typeof statementSchema>) => s.actor.mbox.slice('mailto:'.length).toLowerCase();
+    const emails = [...new Set(parsed.map((p) => emailOf((p as { success: true; data: z.infer<typeof statementSchema> }).data)))];
+    if (!privileged && emails.some((e) => e !== user.email.toLowerCase())) {
+      throw new HttpError(403, 'Forbidden: you can only record statements about yourself');
+    }
+    const actors = await prisma.user.findMany({
+      where: { tenantId, email: { in: emails } },
+      select: { id: true, email: true, isMinor: true, guardianConsentAt: true },
+    });
+    if (actors.some((a) => a.isMinor && !a.guardianConsentAt)) throw new HttpError(403, MONITORING_BLOCKED_MESSAGE);
+    const actorOf = new Map(actors.map((a) => [a.email, a]));
+
     for (const p of parsed) {
       const s = (p as { success: true; data: z.infer<typeof statementSchema> }).data;
-      const email = s.actor.mbox.slice('mailto:'.length).toLowerCase();
-      if (!privileged && email !== user.email.toLowerCase()) {
-        throw new HttpError(403, 'Forbidden: you can only record statements about yourself');
-      }
-      const actor = await prisma.user.findFirst({ where: { tenantId, email }, select: { id: true } });
+      const actor = actorOf.get(emailOf(s));
       const id = s.id ?? crypto.randomUUID();
       const timestamp = s.timestamp ?? new Date();
       const json = { ...s, id, timestamp: timestamp.toISOString(), authority: { mbox: `mailto:${user.email}` } };
@@ -113,8 +123,8 @@ export const streamQuery = z.object({
 
 /**
  * GET /api/v1/analytics/xapi/stream
- * Admins and auditors browse the tenant's statements. Instructors and assistants see statements about the
- * learners of courses they are assigned to (and their own). Everyone else sees only their own.
+ * Admins and auditors browse the tenant's statements. Instructors and assistants see what the learners of the
+ * courses they are assigned to did in those courses (and their own statements), not in anyone else's. Everyone else sees only their own.
  */
 router.get(
   '/analytics/xapi/stream',
@@ -128,6 +138,7 @@ router.get(
 
     // Whose statements this person may read: everyone (null), their courses' learners and themselves, or themselves.
     let visible: string[] | null = [user.id];
+    let ownCourses: Prisma.XapiStatementWhereInput = {};
     if (wholeTenant) visible = null;
     else if (courseStaff) {
       const learners = await prisma.enrollment.findMany({
@@ -136,6 +147,23 @@ router.get(
         distinct: ['userId'],
       });
       visible = [user.id, ...learners.map((l) => l.userId)];
+      const taught = { tenantId, instructors: { some: { userId: user.id } } };
+      const [courses, quizzes] = await Promise.all([
+        prisma.course.findMany({ where: taught, select: { id: true } }),
+        prisma.quiz.findMany({ where: { course: taught }, select: { id: true } }),
+      ]);
+      const objects = [
+        ...courses.map((c) => `${config.APP_URL}/xapi/courses/${c.id}`),
+        ...quizzes.map((q) => `${config.APP_URL}/xapi/quizzes/${q.id}`),
+      ];
+      ownCourses = {
+        OR: [
+          { actorUserId: user.id },
+          { objectId: { in: objects } },
+          // Activities inside a course, as external content may name them.
+          ...courses.map((c) => ({ objectId: { startsWith: `${config.APP_URL}/xapi/courses/${c.id}/` } })),
+        ],
+      };
     }
 
     const actor =
@@ -151,6 +179,7 @@ router.get(
     const where = {
       tenantId,
       ...actorFilter,
+      ...ownCourses,
       ...(q.verb ? { verbId: q.verb } : {}),
       ...(q.since || q.until ? { timestamp: { ...(q.since ? { gte: q.since } : {}), ...(q.until ? { lte: q.until } : {}) } } : {}),
     };

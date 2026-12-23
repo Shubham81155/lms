@@ -22,11 +22,15 @@ export async function verifySecondFactor(
 
   const hash = hashRecoveryCode(trimmed);
   if (!user.mfaRecoveryHashes.includes(hash)) return false;
-  const fresh = await prisma.user.findUnique({ where: { id: user.id }, select: { mfaRecoveryHashes: true } });
-  if (!fresh?.mfaRecoveryHashes.includes(hash)) return false;
-  const res = await prisma.user.updateMany({
-    where: { id: user.id, mfaRecoveryHashes: { has: hash } },
-    data: { mfaRecoveryHashes: fresh.mfaRecoveryHashes.filter((h) => h !== hash) },
-  });
-  return res.count === 1;
+  // The list is replaced only if it is still the one just read: using two codes at once must not write one of them back.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const fresh = await prisma.user.findUnique({ where: { id: user.id }, select: { mfaRecoveryHashes: true } });
+    if (!fresh?.mfaRecoveryHashes.includes(hash)) return false;
+    const res = await prisma.user.updateMany({
+      where: { id: user.id, mfaRecoveryHashes: { equals: fresh.mfaRecoveryHashes } },
+      data: { mfaRecoveryHashes: fresh.mfaRecoveryHashes.filter((h) => h !== hash) },
+    });
+    if (res.count === 1) return true;
+  }
+  return false;
 }

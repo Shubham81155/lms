@@ -53,7 +53,7 @@ export function registerAssignmentsRoutes(router: Router): void {
         data: assignments.map(({ _count, ...a }) => ({
           ...a,
           myDueAt: personalDue(a.dueDate, extended.get(a.id) ?? null),
-          extended: extended.has(a.id),
+          extended: !!(a.dueDate ?? a.acceptLateUntil) && extended.has(a.id),
         })),
       });
     })

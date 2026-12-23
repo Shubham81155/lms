@@ -37,7 +37,7 @@ export const AUTO_DOCS: Record<string, Pick<OperationDoc, 'summary' | 'query' | 
   },
   'PUT /api/v1/extensions': {
     summary:
-      'Course staff: give one enrolled learner a later due date on an assignment or quiz (later than the course-wide date, in the future). The learner is notified; audited.',
+      'Course staff: give one enrolled learner a later due date on an assignment or quiz (later than the course-wide date, in the future; 409 EXTENSION_NO_DUE_DATE when it has none). The learner is notified; audited.',
     body: r_deadlines.extensionSchema,
   },
   'DELETE /api/v1/extensions/:id': { summary: 'Course staff: withdraw an extension; the course-wide due date applies again.' },
@@ -114,7 +114,8 @@ export const AUTO_DOCS: Record<string, Pick<OperationDoc, 'summary' | 'query' | 
       "Recent integrity events across the caller's courses (instructors, TAs) or the whole tenant (administrators), plus how many proctored attempts are open right now.",
   },
   'GET /api/v1/analytics/xapi/stream': {
-    summary: "Staff, admins and auditors browse the tenant's statements; everyone else sees only their own.",
+    summary:
+      "Admins and auditors browse the tenant's statements; instructors and assistants see their learners' statements about the courses they teach; everyone else sees only their own.",
     query: r_intelligence.streamQuery as never,
   },
   'POST /api/v1/appeals/:id/resolve': {
@@ -170,7 +171,10 @@ export const AUTO_DOCS: Record<string, Pick<OperationDoc, 'summary' | 'query' | 
   },
   'DELETE /api/v1/calendar/events/:id': { summary: 'DELETE /api/v1/calendar/events/:id' },
   'PATCH /api/v1/calendar/events/:id': { summary: 'PATCH /api/v1/calendar/events/:id', body: r_calendar.updateSchema },
-  'GET /api/v1/calendar/export.ics': { summary: 'iCalendar feed of the same events (Google/Outlook/Apple).' },
+  'GET /api/v1/calendar/export.ics': {
+    summary:
+      'iCalendar feed of the same events (Google/Outlook/Apple), from 30 days ago unless `from` is given. With more than 500 the soonest are kept and X-Export-Truncated: true is sent.',
+  },
   'GET /api/v1/certificates/verify/:number': {
     summary:
       'Public. Confirms that a certificate exists and who it was issued to, revealing nothing else. The tenant comes from the link (?tenant=) or the usual tenant hints.',
@@ -280,7 +284,7 @@ export const AUTO_DOCS: Record<string, Pick<OperationDoc, 'summary' | 'query' | 
   },
   'PATCH /api/v1/enrollments/:id/progress': {
     summary:
-      "the learner: may report their own progress, never backwards and never to 100% - the course's staff / admins: may set progress and the final grade; reaching 100% completes (or fails, against the course's passing grade) the enrollment and issues the certificate",
+      "the learner: may report their own progress, never backwards and never to 100% - the course's instructor / admins (not assistants): may set progress and the final grade; reaching 100% completes (or fails, against the course's passing grade) the enrollment and issues the certificate. With a gradebook the grade is the approved course grade (409 GRADE_NEEDS_APPROVAL without one)",
     body: r_enrollments.updateProgressSchema,
   },
   'GET /api/v1/enrollments/my': { summary: 'GET /api/v1/enrollments/my' },

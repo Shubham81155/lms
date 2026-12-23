@@ -33,6 +33,8 @@ const Billing = z.object({
   seats: z.number().nullable(),
   currentPeriodEnd: z.string().nullable(),
   cancelAtPeriodEnd: z.boolean(),
+  /** The plan was set up by the platform operator: there is no online subscription to cancel. */
+  assignedByOperator: z.boolean(),
   /** True while checkout was started but the payment is not yet confirmed (status is still NONE). */
   pending: z.boolean(),
   pendingSince: z.string().nullable(),
@@ -79,7 +81,7 @@ export const BILLING_DOCS: Record<string, OperationDoc> = {
   },
   'POST /api/v1/billing/subscribe': {
     summary:
-      "Administrators: start a subscription (plan, MONTH or YEAR, seats). Needs billing details (409) and at least as many seats as are in use. Returns Razorpay's hosted payment page (`shortUrl`); the subscription becomes active when the webhook confirms payment. 503 when online payment is not set up. Audited.",
+      "Administrators: start a subscription (plan, MONTH or YEAR, seats). Needs billing details (409) and at least as many seats as are in use. 409 PAYMENT_IN_PROGRESS while an earlier payment is being confirmed, PAYMENT_STATE_UNKNOWN when that cannot be checked, PLAN_PRICE_CHANGED when the price has just changed. Returns Razorpay's hosted payment page (`shortUrl`); the subscription becomes active when the webhook confirms payment. 503 when online payment is not set up. Audited.",
     body: subscribeSchema,
     response: ok(
       z.object({ data: z.object({ subscriptionId: z.string(), razorpayKeyId: z.string().nullable(), shortUrl: z.string() }) }),
@@ -136,5 +138,11 @@ export const BILLING_DOCS: Record<string, OperationDoc> = {
     body: assignPlanSchema,
     response: ok(z.object({ data: z.object({ assigned: z.boolean() }) })),
     errors: [400, 404, 409],
+  },
+  'POST /api/v1/operator/organizations/:id/subscription/cancel': {
+    summary:
+      "Platform operator: end an organisation's Razorpay subscription now. The organisation becomes read-only until a plan is assigned or it is made active; a checkout never paid is just closed. 409 NO_SUBSCRIPTION or SUBSCRIPTION_NOT_PAID_ONLINE, 502 PAYMENT_PROVIDER_FAILED (nothing changed). Audited in both trails.",
+    response: ok(z.object({ data: z.object({ cancelled: z.boolean() }) })),
+    errors: [404, 409, 502],
   },
 };

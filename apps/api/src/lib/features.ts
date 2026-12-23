@@ -1,6 +1,7 @@
 import type { Prisma } from '@enterprise-lms/database';
 import { prisma, runInTenantTransaction } from './prisma';
 import { HttpError } from './http';
+import { SUPPORT_USER_EMAIL } from './support-access';
 
 export const FEATURE_KEYS = ['lti13', 'sso', 'webhooks', 'scim', 'aiAssistant'] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
@@ -45,7 +46,7 @@ export async function requireFeature(tenantId: string, key: FeatureKey): Promise
 async function assertSeatAvailable(tenantId: string, tx: Prisma.TransactionClient): Promise<void> {
   const [t] = await tx.$queryRaw<{ seatQuota: number | null }[]>`SELECT "seatQuota" FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
   if (t?.seatQuota == null) return;
-  const used = await tx.user.count({ where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } } });
+  const used = await tx.user.count({ where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] }, email: { not: SUPPORT_USER_EMAIL } } });
   if (used >= t.seatQuota) throw HttpError.coded(409, 'SEAT_LIMIT_REACHED', `Seat quota of ${t.seatQuota} reached`, { limit: t.seatQuota });
 }
 

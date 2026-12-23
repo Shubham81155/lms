@@ -171,6 +171,11 @@ export const DPDP_DOCS: Record<string, OperationDoc> = {
     response: ok(z.object({ data: GrievanceNotice })),
     errors: [404, 429],
   },
+  'GET /api/v1/privacy/grievance-officer/settings': {
+    summary: "Administrators: the grievance officer and response time of the caller's own organisation, for the form that edits them.",
+    response: ok(z.object({ data: GrievanceNotice })),
+    errors: [404],
+  },
   'PUT /api/v1/privacy/grievance-officer': {
     summary: 'Administrators: set the grievance officer (name and e-mail together, or both null to clear) and the response time. Audited.',
     body: grievanceOfficerSchema,

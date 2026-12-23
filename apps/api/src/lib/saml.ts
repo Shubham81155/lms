@@ -3,14 +3,16 @@ import jwt from 'jsonwebtoken';
 import { SAML, generateServiceProviderMetadata, Profile, ValidateInResponseTo } from '@node-saml/node-saml';
 import { config } from '../config';
 import { assertSafeWebhookUrl as assertSafeUrl } from './webhooks';
+import { prisma } from './prisma';
 import { splitName } from './sso-user';
 import { cookieName } from './cookie-name';
 
 // SAML 2.0 web-browser SSO as a service provider. XML signature and condition checking is done by
 // @node-saml/node-saml; this file adds the parts it leaves to the application:
-//  * the response must answer the AuthnRequest this browser started (InResponseTo is bound to a
-//    signed, short-lived cookie), so unsolicited / IdP-initiated and replayed responses are refused
-//    without needing a shared cache, which would not work across several API servers;
+//  * the response must answer the AuthnRequest this browser started (the InResponseTo inside the signed
+//    assertion is compared with a signed, short-lived cookie), so unsolicited / IdP-initiated responses
+//    are refused, and so are those captured from someone else's sign-in;
+//  * an assertion signs in once: its id is kept in the database until it would have expired;
 //  * the IdP's signing key is pinned per tenant and the audience is the tenant's own entity id, so a
 //    response issued for another tenant or another service provider is rejected.
 
@@ -134,6 +136,46 @@ export function emailFromProfile(profile: Profile, attribute: string): string | 
   const direct = pick(bag.email) ?? pick(bag.mail);
   if (direct) return direct.trim();
   return /emailAddress$/i.test(profile.nameIDFormat ?? '') ? profile.nameID : null;
+}
+
+export interface SignedAssertionFacts {
+  id: string;
+  /** The requests its bearer confirmations answer. */
+  answers: string[];
+  /** After this the library refuses the assertion as too old. */
+  expiresAt: Date;
+}
+
+/**
+ * What the signed assertion itself says it answers. The library's `inResponseTo` comes from the Response element
+ * around it, which is not signed and which anyone holding a captured assertion could rewrite.
+ */
+export function signedAssertionFacts(profile: Profile, now = Date.now()): SignedAssertionFacts | null {
+  type Node = { $?: Record<string, string> };
+  type Confirmation = Node & { SubjectConfirmationData?: Node[] };
+  const parsed = profile.getAssertion?.() as { Assertion?: Node & { Subject?: { SubjectConfirmation?: Confirmation[] }[] } } | undefined;
+  const a = parsed?.Assertion;
+  const issued = Date.parse(a?.$?.IssueInstant ?? '');
+  if (!a?.$?.ID || Number.isNaN(issued)) return null;
+  const answers = (a.Subject?.[0]?.SubjectConfirmation ?? [])
+    .filter((c) => c.$?.Method === 'urn:oasis:names:tc:SAML:2.0:cm:bearer')
+    .map((c) => c.SubjectConfirmationData?.[0]?.$)
+    .filter((d) => !!d?.InResponseTo && (!d.NotOnOrAfter || Date.parse(d.NotOnOrAfter) + CLOCK_SKEW_MS > now))
+    .map((d) => d!.InResponseTo);
+  return { id: a.$.ID, answers, expiresAt: new Date(issued + MAX_ASSERTION_AGE_MS + 2 * CLOCK_SKEW_MS) };
+}
+
+/** Records that an assertion was used; false when it already was. Shares the one-time table of LTI launches. */
+export async function claimAssertion(tenantId: string, idpIssuer: string, a: SignedAssertionFacts): Promise<boolean> {
+  await prisma.ltiNonce.deleteMany({ where: { tenantId, expiresAt: { lt: new Date() } } });
+  try {
+    const nonce = crypto.createHash('sha256').update(a.id).digest('hex');
+    await prisma.ltiNonce.create({ data: { tenantId, issuer: `saml:${idpIssuer}`, nonce, expiresAt: a.expiresAt } });
+    return true;
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code === 'P2002') return false;
+    throw err;
+  }
 }
 
 /** First StatusCode of the Response, which must be Success. The response wrapper itself is unsigned. */

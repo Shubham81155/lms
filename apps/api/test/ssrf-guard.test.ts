@@ -1,7 +1,10 @@
 import dns from 'dns/promises';
+import http from 'http';
+import https from 'https';
+import type { AddressInfo } from 'net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../src/config';
-import { assertSafeWebhookTarget, isBlockedIp } from '../src/lib/webhooks';
+import { assertSafeWebhookTarget, isBlockedIp, safeRequest } from '../src/lib/webhooks';
 import { discover, exchangeCode } from '../src/lib/oidc';
 
 // The address check behind webhook, OIDC and SAML URLs (assertSafeWebhookUrl): what a tenant administrator's URL may
@@ -31,6 +34,13 @@ describe('isBlockedIp', () => {
     '::ffff:169.254.169.254',
     '::ffff:a9fe:a9fe',
     '::ffff:10.0.0.1',
+    '::7f00:1',
+    '::127.0.0.1',
+    '64:ff9b::7f00:1',
+    '64:ff9b::169.254.169.254',
+    '64:ff9b:1::1',
+    '2002:7f00:1::',
+    '0:0:0:0:0:ffff:7f00:1',
   ])('blocks %s', (ip) => expect(isBlockedIp(ip)).toBe(true));
 
   it.each([
@@ -42,6 +52,8 @@ describe('isBlockedIp', () => {
     '2606:4700:4700::1111',
     '::ffff:8.8.8.8',
     '::ffff:808:808',
+    '64:ff9b::808:808',
+    '2001:4860:4860::8888',
   ])('allows %s', (ip) => expect(isBlockedIp(ip)).toBe(false));
 
   it('is what the URL parser hands over for a mapped literal', () => {
@@ -65,6 +77,24 @@ describe('assertSafeWebhookTarget & OIDC SSRF guard', () => {
     await expect(assertSafeWebhookTarget('https://metadata-rebind.example/jwks')).rejects.toThrow(/not allowed/);
   });
 
+  it('refuses a name that does not resolve', async () => {
+    (config as { NODE_ENV: string }).NODE_ENV = 'production';
+    vi.spyOn(dns, 'lookup').mockRejectedValue(new Error('ENOTFOUND'));
+    await expect(assertSafeWebhookTarget('https://flaky.example/hook')).rejects.toThrow(/could not be resolved/);
+  });
+
+  it('connects to the address it checked, without asking DNS again', async () => {
+    const server = http.createServer((req, res) => res.end(`host ${req.headers.host}`));
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address() as AddressInfo;
+    const lookup = vi.spyOn(dns, 'lookup').mockResolvedValue([{ address: '127.0.0.1', family: 4 }] as never);
+    // The name exists only in the mocked answer, so reaching the server proves the checked address was used.
+    const res = await safeRequest(`http://pinned.example:${port}/`);
+    expect(res.text()).toBe(`host pinned.example:${port}`);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    await new Promise<void>((r) => server.close(() => r()));
+  });
+
   it('allows hostnames resolving to public IP addresses in production', async () => {
     (config as { NODE_ENV: string }).NODE_ENV = 'production';
     vi.spyOn(dns, 'lookup').mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as never);
@@ -72,10 +102,10 @@ describe('assertSafeWebhookTarget & OIDC SSRF guard', () => {
     await expect(assertSafeWebhookTarget('https://idp.example.edu/.well-known/openid-configuration')).resolves.toBeUndefined();
   });
 
-  it('blocks OIDC discovery and token exchange against DNS-rebound internal targets before calling fetch', async () => {
+  it('blocks OIDC discovery and token exchange against DNS-rebound internal targets before connecting', async () => {
     (config as { NODE_ENV: string }).NODE_ENV = 'production';
     vi.spyOn(dns, 'lookup').mockResolvedValue([{ address: '10.0.0.5', family: 4 }] as never);
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const requestSpy = vi.spyOn(https, 'request');
 
     await expect(discover('https://internal-idp.example')).rejects.toThrow(/not allowed/);
     await expect(
@@ -90,6 +120,6 @@ describe('assertSafeWebhookTarget & OIDC SSRF guard', () => {
       )
     ).rejects.toThrow(/not allowed/);
 
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(requestSpy).not.toHaveBeenCalled();
   });
 });

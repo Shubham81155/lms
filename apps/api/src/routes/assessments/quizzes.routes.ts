@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { QuestionType } from '@enterprise-lms/database';
+import { Prisma, QuestionType } from '@enterprise-lms/database';
 import { prisma } from '../../lib/prisma';
 import { logAuditEvent } from '../../lib/audit';
 import { authenticateJWT, tenantIdOf } from '../../middleware/auth';
@@ -288,7 +288,7 @@ export function registerQuizzesRoutes(router: Router): void {
           questionType: input.questionType,
           points: input.points,
           orderIndex: input.orderIndex,
-          optionsJson: input.optionsJson === undefined ? undefined : (withOptionIds(input.optionsJson) ?? undefined),
+          optionsJson: input.optionsJson === undefined ? undefined : (withOptionIds(input.optionsJson) ?? Prisma.DbNull),
           correctAnswer: input.correctAnswer,
           explanation: input.explanation,
           bloomLevel: input.bloomLevel,

@@ -11,6 +11,7 @@ import { startPeriodicJob, stopPeriodicJobs, withJobLock } from './job-lock';
 import { storage } from './storage';
 import { tenantUrl } from './tenant-url';
 import { operatorTenant } from './organizations';
+import { endRazorpaySubscription } from './razorpay';
 import { buildExport, countRows, storedFilesOf, unlinkedTenantDelegates } from './tenant-export';
 
 // Organisation offboarding. Administrators (or the platform operator) can take a full export at any time
@@ -297,6 +298,20 @@ export async function offboardingOverview() {
 }
 
 /**
+ * Ends the organisation's Razorpay subscription, unpaid checkouts included, when its deletion is still due. Returns
+ * the subscription's id (null: there was none to end), or false when the deletion was cancelled meanwhile.
+ */
+async function endPayments(tenantId: string, now: Date): Promise<string | null | false> {
+  const t = await basePrisma.tenant.findUnique({ where: { id: tenantId }, select: { deletionScheduledAt: true } });
+  if (!t?.deletionScheduledAt || t.deletionScheduledAt.getTime() > now.getTime()) return false;
+  const sub = await runWithTenant(tenantId, () => prisma.subscription.findUnique({ where: { tenantId } }));
+  if (!sub?.razorpaySubscriptionId || sub.status === 'CANCELLED') return null;
+  await endRazorpaySubscription(sub.razorpaySubscriptionId);
+  logger.info({ tenantId, razorpaySubscriptionId: sub.razorpaySubscriptionId }, 'subscription ended before deleting the organisation');
+  return sub.razorpaySubscriptionId;
+}
+
+/**
  * Deletes a due organisation: final export first (nothing is deleted without one), then every row in one
  * transaction (courses first: Course -> Term is ON DELETE RESTRICT, so the cascade from Tenant could hit a term
  * before its courses; tables with tenantId but no foreign key, such as SupportPass, by tenantId; everything else
@@ -306,7 +321,7 @@ export async function offboardingOverview() {
 export async function deleteOrganisation(tenantId: string, now = new Date()): Promise<boolean> {
   const t = await basePrisma.tenant.findUnique({
     where: { id: tenantId },
-    select: { id: true, slug: true, name: true, deletionScheduledAt: true, deletionRequestedBy: true },
+    select: { id: true, slug: true, name: true, deletionScheduledAt: true, deletionRequestedAt: true, deletionRequestedBy: true },
   });
   if (!t?.deletionScheduledAt || t.deletionScheduledAt.getTime() > now.getTime()) return false;
   if (isOperatorSlug(t.slug)) {
@@ -318,9 +333,15 @@ export async function deleteOrganisation(tenantId: string, now = new Date()): Pr
     return false;
   }
 
-  // 1. The final export (an earlier attempt's is reused).
+  // 1. The final export. An earlier attempt's is reused, but not one from a deletion that was cancelled: the
+  // organisation has worked on since.
   let final = await basePrisma.tenantExport.findFirst({
-    where: { tenantId, isFinal: true, status: { in: ['QUEUED', 'RUNNING', 'READY'] } },
+    where: {
+      tenantId,
+      isFinal: true,
+      status: { in: ['QUEUED', 'RUNNING', 'READY'] },
+      ...(t.deletionRequestedAt ? { createdAt: { gte: t.deletionRequestedAt } } : {}),
+    },
     orderBy: { createdAt: 'desc' },
   });
   if (!final) final = await basePrisma.tenantExport.create({ data: { tenantId, isFinal: true } });
@@ -343,7 +364,12 @@ export async function deleteOrganisation(tenantId: string, now = new Date()): Pr
   });
   const slugHeldUntil = new Date(now.getTime() + config.ORG_DELETED_SLUG_HOLD_DAYS * DAY_MS);
 
-  // 3. The rows, and the tombstone, together. A cancel that got in first wins (the row is locked and re-checked).
+  // 3. Payments stop first: once the rows are gone nothing here knows the subscription, and Razorpay would go on
+  // charging. If Razorpay cannot be reached this throws, nothing is deleted, and the next round tries again.
+  const ended = await endPayments(tenantId, now);
+  if (ended === false) return false;
+
+  // 4. The rows, and the tombstone, together. A cancel that got in first wins (the row is locked and re-checked).
   const deleted = await runInTenantTransaction(
     tenantId,
     async (tx) => {
@@ -351,6 +377,9 @@ export async function deleteOrganisation(tenantId: string, now = new Date()): Pr
         { deletionScheduledAt: Date | null }[]
       >`SELECT "deletionScheduledAt" FROM "Tenant" WHERE "id" = ${tenantId} FOR UPDATE`;
       if (!row?.deletionScheduledAt || row.deletionScheduledAt.getTime() > now.getTime()) return false;
+      // A subscription started since step 3 would be lost: leave everything for the next round.
+      const sub = await tx.subscription.findUnique({ where: { tenantId } });
+      if (sub?.razorpaySubscriptionId && sub.status !== 'CANCELLED' && sub.razorpaySubscriptionId !== ended) return false;
       await tx.course.deleteMany({ where: { tenantId } });
       // Tables with tenantId but no foreign key to Tenant (SupportPass, SupportHandoff, ...) do not cascade.
       for (const delegate of unlinkedTenantDelegates())
@@ -375,7 +404,7 @@ export async function deleteOrganisation(tenantId: string, now = new Date()): Pr
   );
   if (!deleted) return false;
 
-  // 4. Stored bytes: uploads, SCORM files and the ordinary exports. A failure is logged and counted, not retried.
+  // 5. Stored bytes: uploads, SCORM files and the ordinary exports. A failure is logged and counted, not retried.
   let filesFailed = 0;
   for (const key of [...files.map((f) => f.key), ...otherExports.map((e) => e.storageKey!)]) {
     await storage()
