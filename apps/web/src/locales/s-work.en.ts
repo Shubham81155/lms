@@ -6,6 +6,7 @@ export const workEn = {
   'work.status.completed': 'completed',
   'work.status.dropped': 'dropped',
   'work.status.failed': 'failed',
+  'work.student.notOpen': "This course isn't open right now. Your progress is kept, and you can carry on when it opens again.",
   'work.student.courseFallback': 'Course',
   'work.student.left': 'You left {title}. Your progress is kept if you rejoin.',
 
@@ -53,6 +54,7 @@ export const workEn = {
   'work.assign.title': 'My assignments',
   'work.assign.subtitle': 'Submit work, see grades and feedback, and appeal a grade.',
   'work.assign.course': 'Course',
+  'work.assign.noneOpen': 'None of your courses is open right now.',
   'work.assign.enrolFirst': 'Enrol in a course to see its assignments.',
   'work.assign.none': 'This course has no assignments yet.',
 

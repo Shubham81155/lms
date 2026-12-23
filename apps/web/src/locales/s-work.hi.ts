@@ -7,6 +7,7 @@ export const workHi: Record<keyof typeof workEn, string> = {
   'work.status.completed': 'पूर्ण',
   'work.status.dropped': 'छोड़ा हुआ',
   'work.status.failed': 'अनुत्तीर्ण',
+  'work.student.notOpen': 'यह पाठ्यक्रम अभी खुला नहीं है। आपकी प्रगति सुरक्षित है और इसके दोबारा खुलने पर आप आगे बढ़ सकते हैं।',
   'work.student.courseFallback': 'पाठ्यक्रम',
   'work.student.left': 'आपने {title} छोड़ दिया। दोबारा जुड़ने पर आपकी प्रगति सुरक्षित रहेगी।',
 
@@ -51,6 +52,7 @@ export const workHi: Record<keyof typeof workEn, string> = {
   'work.assign.title': 'मेरे असाइनमेंट',
   'work.assign.subtitle': 'कार्य जमा करें, ग्रेड और प्रतिक्रिया देखें, और ग्रेड की अपील करें।',
   'work.assign.course': 'पाठ्यक्रम',
+  'work.assign.noneOpen': 'आपका कोई भी पाठ्यक्रम अभी खुला नहीं है।',
   'work.assign.enrolFirst': 'असाइनमेंट देखने के लिए किसी पाठ्यक्रम में नामांकन करें।',
   'work.assign.none': 'इस पाठ्यक्रम में अभी कोई असाइनमेंट नहीं है।',
 

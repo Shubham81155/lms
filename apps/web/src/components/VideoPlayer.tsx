@@ -3,6 +3,7 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
 import { videoSource } from '@/lib/video';
+import { useT } from '@/lib/i18n';
 
 interface VideoPlayerProps {
   url: string;
@@ -13,12 +14,13 @@ interface VideoPlayerProps {
 
 /** Plays a lesson video: YouTube / Vimeo through their players, media files natively, other pages as a link. */
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({ url, title, watermark }) => {
+  const t = useT();
   const source = videoSource(url);
 
   if (!source || source.kind === 'link') {
     return (
       <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-canvas p-6 text-center">
-        <p className="text-xs text-ink-muted">This video is hosted on a site that cannot be shown here.</p>
+        <p className="text-xs text-ink-muted">{t('video.elsewhere')}</p>
         {source && (
           <a
             href={source.src}
@@ -27,7 +29,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ url, title, watermark 
             className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-xs font-bold text-on-brand hover:bg-brand-hover"
           >
             <ExternalLink className="h-4 w-4" />
-            <span>Watch in a new tab</span>
+            <span>{t('video.newTab')}</span>
           </a>
         )}
       </div>
@@ -46,7 +48,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ url, title, watermark 
           className="h-full w-full"
           aria-label={title}
         >
-          <a href={source.src}>Download the video</a>
+          <a href={source.src}>{t('video.download')}</a>
         </video>
       ) : (
         <iframe

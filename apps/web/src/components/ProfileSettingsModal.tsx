@@ -69,12 +69,12 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
     if (!file) return;
 
     if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
-      setAvatarError('Please select a valid image file (PNG, JPEG, WebP, or GIF)');
+      setAvatarError(t('account.err.type'));
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setAvatarError('Image file must be 5 MB or smaller');
+      setAvatarError(t('account.err.size'));
       return;
     }
 
@@ -87,9 +87,9 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
       updateUserSession({ avatarUrl: newUrl });
       await refreshUser();
       setAvatarImgError(false);
-      setProfileSuccess('Profile picture updated successfully!');
+      setProfileSuccess(t('account.ok.upload'));
     } catch (err: unknown) {
-      setAvatarError(err instanceof Error ? err.message : 'Failed to upload profile picture');
+      setAvatarError(err instanceof Error ? err.message : t('account.err.upload'));
     } finally {
       setAvatarUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -113,11 +113,11 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
       updateUserSession({ avatarUrl: newUrl });
       await refreshUser();
       setAvatarImgError(false);
-      setProfileSuccess('Profile picture URL saved!');
+      setProfileSuccess(t('account.ok.url'));
       setShowUrlInput(false);
       setCustomAvatarUrl('');
     } catch (err: unknown) {
-      setAvatarError(err instanceof ApiError ? err.message : 'Failed to update avatar URL');
+      setAvatarError(err instanceof ApiError ? err.message : t('account.err.url'));
     } finally {
       setAvatarUploading(false);
     }
@@ -133,9 +133,9 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
       await api.delete(`/api/v1/users/${user.id}/avatar`);
       updateUserSession({ avatarUrl: null });
       await refreshUser();
-      setProfileSuccess('Profile picture removed');
+      setProfileSuccess(t('account.ok.remove'));
     } catch (err: unknown) {
-      setAvatarError(err instanceof ApiError ? err.message : 'Failed to remove avatar');
+      setAvatarError(err instanceof ApiError ? err.message : t('account.err.remove'));
     } finally {
       setAvatarUploading(false);
     }
@@ -159,9 +159,9 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
       const updatedName = `${res.data.firstName} ${res.data.lastName}`.trim();
       updateUserSession({ name: updatedName, firstName: res.data.firstName, lastName: res.data.lastName });
       await refreshUser();
-      setProfileSuccess('Profile details saved successfully!');
+      setProfileSuccess(t('account.ok.save'));
     } catch (err: unknown) {
-      setAvatarError(err instanceof ApiError ? err.message : 'Failed to update profile');
+      setAvatarError(err instanceof ApiError ? err.message : t('account.err.save'));
     } finally {
       setProfileSaving(false);
     }
@@ -174,12 +174,12 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
     setPasswordSuccess(null);
 
     if (newPassword.length < 10) {
-      setPasswordError('New password must be at least 10 characters long');
+      setPasswordError(t('account.err.pwLength'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordError('New password and confirmation do not match');
+      setPasswordError(t('account.err.pwMismatch'));
       return;
     }
 
@@ -191,12 +191,12 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
         newPassword,
       });
 
-      setPasswordSuccess('Your password has been updated successfully!');
+      setPasswordSuccess(t('account.ok.pw'));
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: unknown) {
-      setPasswordError(err instanceof ApiError ? err.message : 'Failed to update password');
+      setPasswordError(err instanceof ApiError ? err.message : t('account.err.pw'));
     } finally {
       setPasswordBusy(false);
     }
@@ -218,9 +218,9 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
             </div>
             <div>
               <h3 id="profile-settings-title" className="text-base font-bold text-ink">
-                Profile & Account
+                {t('account.title')}
               </h3>
-              <p className="text-xs text-ink-muted">Manage your photo, account details and password</p>
+              <p className="text-xs text-ink-muted">{t('account.subtitle')}</p>
             </div>
           </div>
           <button
@@ -244,7 +244,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
             )}
           >
             <UserIcon className="h-4 w-4" />
-            Profile Picture & Info
+            {t('account.tabInfo')}
           </button>
           <button
             type="button"
@@ -255,7 +255,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
             )}
           >
             <Lock className="h-4 w-4" />
-            Change Password
+            {t('account.tabPassword')}
           </button>
         </div>
 
@@ -265,7 +265,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
             <div className="space-y-6">
               {/* Profile Picture Card */}
               <div className="rounded-2xl border border-line bg-canvas p-5 space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">Profile Picture</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">{t('account.picture')}</h4>
 
                 {avatarError && (
                   <div className="flex items-center gap-2 p-3 text-xs text-danger bg-danger/10 border border-danger/20 rounded-xl">
@@ -306,8 +306,8 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
 
                   {/* Upload Controls */}
                   <div className="flex-1 space-y-2 text-center sm:text-left">
-                    <p className="text-xs font-semibold text-ink">Upload a new photo</p>
-                    <p className="text-[11px] text-ink-muted leading-relaxed">JPG, PNG, WebP or GIF. Maximum size 5 MB.</p>
+                    <p className="text-xs font-semibold text-ink">{t('account.uploadNew')}</p>
+                    <p className="text-[11px] text-ink-muted leading-relaxed">{t('account.uploadHint')}</p>
 
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
                       <input
@@ -325,7 +325,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand hover:bg-brand-hover text-on-brand text-xs font-semibold transition-colors disabled:opacity-50 shadow-sm"
                       >
                         <Upload className="h-3.5 w-3.5" />
-                        {avatarUploading ? 'Uploading...' : 'Upload File'}
+                        {avatarUploading ? t('account.uploading') : t('account.upload')}
                       </button>
 
                       {user.avatarUrl && (
@@ -336,7 +336,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-line bg-surface hover:bg-danger/10 hover:border-danger/30 hover:text-danger text-ink-muted text-xs font-semibold transition-colors disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          Remove
+                          {t('account.remove')}
                         </button>
                       )}
 
@@ -345,7 +345,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                         onClick={() => setShowUrlInput(!showUrlInput)}
                         className="text-xs text-brand hover:underline px-2 py-1"
                       >
-                        {showUrlInput ? 'Cancel' : 'Enter Image URL'}
+                        {showUrlInput ? t('account.cancel') : t('account.enterUrl')}
                       </button>
                     </div>
 
@@ -363,7 +363,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                           disabled={avatarUploading || !customAvatarUrl.trim()}
                           className="px-3 py-1.5 rounded-xl bg-brand text-on-brand text-xs font-semibold disabled:opacity-50"
                         >
-                          Save URL
+                          {t('account.saveUrl')}
                         </button>
                       </form>
                     )}
@@ -373,27 +373,27 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
 
               {/* Personal Information Form */}
               <form onSubmit={handleSaveProfile} className="rounded-2xl border border-line bg-canvas p-5 space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">Personal Information</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">{t('account.personal')}</h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-ink">First Name</span>
+                    <span className="text-xs font-medium text-ink">{t('account.firstName')}</span>
                     <input
                       type="text"
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
-                      placeholder="Your first name"
+                      placeholder={t('account.firstNameHint')}
                       maxLength={100}
                       className="w-full bg-surface border border-line rounded-xl px-3 py-2 text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand"
                     />
                   </label>
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-ink">Last Name</span>
+                    <span className="text-xs font-medium text-ink">{t('account.lastName')}</span>
                     <input
                       type="text"
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
-                      placeholder="Your last name"
+                      placeholder={t('account.lastNameHint')}
                       maxLength={100}
                       className="w-full bg-surface border border-line rounded-xl px-3 py-2 text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand"
                     />
@@ -401,13 +401,13 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-ink">Institutional Email</p>
+                  <p className="text-xs font-medium text-ink">{t('account.email')}</p>
                   <div className="flex items-center gap-2 bg-surface/60 border border-line/60 rounded-xl px-3 py-2 text-xs text-ink-muted">
                     <Mail className="h-4 w-4 text-ink-subtle shrink-0" />
                     <span className="truncate">{user.email}</span>
                     <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold text-success bg-success/15 px-2 py-0.5 rounded-full">
                       <CheckCircle2 className="h-3 w-3" />
-                      Verified
+                      {t('account.verified')}
                     </span>
                   </div>
                 </div>
@@ -415,9 +415,9 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                 <div className="flex items-center justify-between pt-2 border-t border-line">
                   <div className="flex items-center gap-2 text-xs text-ink-muted">
                     <Building className="h-4 w-4 text-ink-subtle" />
-                    <span>{user.tenantName || 'Institutional Tenant'}</span>
+                    <span>{user.tenantName || t('account.organisation')}</span>
                     <span>•</span>
-                    <span className="font-medium text-ink">{roleTitle(user.role)}</span>
+                    <span className="font-medium text-ink">{t.dyn(`role.${user.role}`, roleTitle(user.role))}</span>
                   </div>
 
                   <button
@@ -428,10 +428,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                     {profileSaving ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Saving...
+                        {t('account.saving')}
                       </>
                     ) : (
-                      'Save Changes'
+                      t('account.save')
                     )}
                   </button>
                 </div>
@@ -442,12 +442,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
             <form onSubmit={handleChangePassword} className="rounded-2xl border border-line bg-canvas p-5 space-y-4">
               <div className="flex items-center gap-2">
                 <Shield className="h-4 w-4 text-brand" />
-                <h4 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">Update Account Password</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">{t('account.pwTitle')}</h4>
               </div>
 
-              <p className="text-xs text-ink-muted leading-relaxed">
-                Choose a strong password to protect your institutional portal. Must be at least 10 characters long.
-              </p>
+              <p className="text-xs text-ink-muted leading-relaxed">{t('account.pwIntro')}</p>
 
               {passwordError && (
                 <div className="flex items-center gap-2 p-3 text-xs text-danger bg-danger/10 border border-danger/20 rounded-xl">
@@ -466,7 +464,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
               {/* Current Password */}
               <div className="space-y-1.5">
                 <label htmlFor="profile-current-pwd" className="text-xs font-medium text-ink">
-                  Current Password
+                  {t('account.pwCurrent')}
                 </label>
                 <div className="relative">
                   <input
@@ -474,14 +472,14 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                     type={showCurrentPassword ? 'text' : 'password'}
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Enter your current password"
+                    placeholder={t('account.pwCurrentHint')}
                     className="w-full bg-surface border border-line rounded-xl px-3 py-2 pr-10 text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand"
                   />
                   <button
                     type="button"
                     onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-subtle hover:text-ink"
-                    aria-label={showCurrentPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showCurrentPassword ? t('account.pwHide') : t('account.pwShow')}
                   >
                     {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -491,7 +489,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
               {/* New Password */}
               <div className="space-y-1.5">
                 <label htmlFor="profile-new-pwd" className="text-xs font-medium text-ink">
-                  New Password
+                  {t('account.pwNew')}
                 </label>
                 <div className="relative">
                   <input
@@ -499,7 +497,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="At least 10 characters"
+                    placeholder={t('account.pwNewHint')}
                     minLength={10}
                     required
                     className="w-full bg-surface border border-line rounded-xl px-3 py-2 pr-10 text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand"
@@ -508,33 +506,33 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-subtle hover:text-ink"
-                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showNewPassword ? t('account.pwHide') : t('account.pwShow')}
                   >
                     {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
                 <div className="flex items-center gap-1.5 pt-1 text-[11px] text-ink-muted">
                   <span className={clsx(newPassword.length >= 10 ? 'text-success font-semibold' : 'text-ink-subtle')}>
-                    ✓ 10+ characters
+                    ✓ {t('account.pwLength')}
                   </span>
                 </div>
               </div>
 
               {/* Confirm New Password */}
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-ink">Confirm New Password</span>
+                <span className="text-xs font-medium text-ink">{t('account.pwConfirm')}</span>
                 <input
                   type={showNewPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Repeat new password"
+                  placeholder={t('account.pwConfirmHint')}
                   required
                   className={clsx(
                     'w-full bg-surface border rounded-xl px-3 py-2 text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand',
                     confirmPassword && confirmPassword !== newPassword ? 'border-danger' : 'border-line'
                   )}
                 />
-                {confirmPassword && confirmPassword !== newPassword && <p className="text-[11px] text-danger">Passwords do not match</p>}
+                {confirmPassword && confirmPassword !== newPassword && <p className="text-[11px] text-danger">{t('account.pwMismatch')}</p>}
               </label>
 
               <div className="pt-2">
@@ -546,10 +544,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({ isOp
                   {passwordBusy ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Updating Password...
+                      {t('account.pwUpdating')}
                     </>
                   ) : (
-                    'Update Password'
+                    t('account.pwUpdate')
                   )}
                 </button>
               </div>

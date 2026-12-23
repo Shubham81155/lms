@@ -43,50 +43,58 @@ export const StudentCourseCard: React.FC<{
 
         <div>
           <h3 className="font-bold text-base text-ink">
-            <button
-              onClick={onOpenHome}
-              className="text-left hover:text-brand-fg hover:underline transition-colors"
-              title={t('student.openCourseHome')}
-            >
-              {course.title}
-            </button>
+            {course.available ? (
+              <button
+                onClick={onOpenHome}
+                className="text-left hover:text-brand-fg hover:underline transition-colors"
+                title={t('student.openCourseHome')}
+              >
+                {course.title}
+              </button>
+            ) : (
+              course.title
+            )}
           </h3>
           {course.finalGrade !== null && (
             <p className="text-xs text-success mt-0.5">{t('student.finalGrade', { grade: Math.round(course.finalGrade) })}</p>
           )}
         </div>
 
-        <button
-          onClick={onOpenLesson}
-          className="w-full text-left bg-canvas hover:bg-surface rounded-xl p-2.5 border border-line/80 hover:border-brand/50 text-xs transition-colors group/les"
-        >
-          <div className="flex items-center justify-between text-[10px] text-ink-subtle uppercase font-semibold">
-            <span>
-              {course.lessons.total === 0
-                ? t('student.lessonState.course')
-                : !course.nextLesson
-                  ? t('student.lessonState.finished')
-                  : course.lessons.completed === 0
-                    ? t('student.lessonState.start')
-                    : t('student.lessonState.continue')}
-            </span>
-            <span className="text-brand-fg group-hover/les:translate-x-0.5 transition-transform flex items-center gap-0.5 font-bold">
-              {course.nextLesson ? t('student.open') : t('student.review')}
-            </span>
-          </div>
-          <div className="text-ink font-medium truncate mt-0.5">
-            {course.nextLesson ? course.nextLesson.title : course.lessons.total === 0 ? t('student.noLessons') : t('student.goAgain')}
-          </div>
-          {course.nextLesson && (
-            <div className="text-[10px] text-ink-subtle truncate">
-              {t('student.lessonsDone', {
-                moduleTitle: course.nextLesson.moduleTitle,
-                completed: course.lessons.completed,
-                total: course.lessons.total,
-              })}
+        {course.available ? (
+          <button
+            onClick={onOpenLesson}
+            className="w-full text-left bg-canvas hover:bg-surface rounded-xl p-2.5 border border-line/80 hover:border-brand/50 text-xs transition-colors group/les"
+          >
+            <div className="flex items-center justify-between text-[10px] text-ink-subtle uppercase font-semibold">
+              <span>
+                {course.lessons.total === 0
+                  ? t('student.lessonState.course')
+                  : !course.nextLesson
+                    ? t('student.lessonState.finished')
+                    : course.lessons.completed === 0
+                      ? t('student.lessonState.start')
+                      : t('student.lessonState.continue')}
+              </span>
+              <span className="text-brand-fg group-hover/les:translate-x-0.5 transition-transform flex items-center gap-0.5 font-bold">
+                {course.nextLesson ? t('student.open') : t('student.review')}
+              </span>
             </div>
-          )}
-        </button>
+            <div className="text-ink font-medium truncate mt-0.5">
+              {course.nextLesson ? course.nextLesson.title : course.lessons.total === 0 ? t('student.noLessons') : t('student.goAgain')}
+            </div>
+            {course.nextLesson && (
+              <div className="text-[10px] text-ink-subtle truncate">
+                {t('student.lessonsDone', {
+                  moduleTitle: course.nextLesson.moduleTitle,
+                  completed: course.lessons.completed,
+                  total: course.lessons.total,
+                })}
+              </div>
+            )}
+          </button>
+        ) : (
+          <p className="rounded-xl border border-line bg-canvas p-2.5 text-xs text-ink-muted">{t('work.student.notOpen')}</p>
+        )}
       </div>
 
       <div className="pt-4 space-y-3">
@@ -103,23 +111,25 @@ export const StudentCourseCard: React.FC<{
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={onOpenForum}
-            className="py-2.5 bg-canvas hover:bg-raised text-ink rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border border-line transition-all"
-          >
-            <MessageSquare className="h-4 w-4 text-orchid" />
-            <span>{t('student.forum')}</span>
-          </button>
+        {course.available && (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={onOpenForum}
+              className="py-2.5 bg-canvas hover:bg-raised text-ink rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border border-line transition-all"
+            >
+              <MessageSquare className="h-4 w-4 text-orchid" />
+              <span>{t('student.forum')}</span>
+            </button>
 
-          <button
-            onClick={onOpenAssignments}
-            className="py-2.5 bg-canvas hover:bg-emerald-600 text-ink hover:text-on-brand rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border border-line hover:border-success transition-all shadow-md"
-          >
-            <FileCheck className="h-4 w-4 text-success" />
-            <span>{t('student.assignments')}</span>
-          </button>
-        </div>
+            <button
+              onClick={onOpenAssignments}
+              className="py-2.5 bg-canvas hover:bg-emerald-600 text-ink hover:text-on-brand rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border border-line hover:border-success transition-all shadow-md"
+            >
+              <FileCheck className="h-4 w-4 text-success" />
+              <span>{t('student.assignments')}</span>
+            </button>
+          </div>
+        )}
 
         {course.open &&
           (isLeaving ? (

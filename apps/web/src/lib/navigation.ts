@@ -108,7 +108,7 @@ export const NAVIGATION: Record<Area, NavSection[]> = {
       items: [
         action('builder', 'Create course', BookPlus, COURSE_LEADS),
         action('grading', 'Grade submissions', ClipboardCheck),
-        action('questionbank', 'Question bank', FileQuestion),
+        action('questionbank', 'Question bank', FileQuestion, COURSE_LEADS),
         action('calendar', 'Calendar', CalendarDays),
         action('analytics', 'Learner analytics', ChartColumn, COURSE_LEADS),
       ],

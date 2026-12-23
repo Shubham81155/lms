@@ -5,6 +5,9 @@ import { typedGet } from '@/lib/typed-api';
 import { errorMessage } from '@/hooks/useApiData';
 import { Enrollment, EnrollmentStats } from '@/lib/types';
 
+/** Whether learners can open the course: not while it is a draft (again) or archived. */
+export const isCourseOpen = (e: Enrollment): boolean => !e.course?.status || e.course.status === 'PUBLISHED';
+
 export function useMyEnrollments() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [data, setData] = useState<Enrollment[]>([]);

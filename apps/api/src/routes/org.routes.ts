@@ -361,7 +361,7 @@ router.get(
         status: 'INFO',
         variant: 'info',
         detail:
-          'A full tenant export is available under Plan, Webhooks & Usage. People can export their own data, opt out of directory information and erase their account through the API (/api/v1/privacy); administrators can do the same on request. There is no request queue or retention scheduler yet.',
+          'A full tenant export is available under Plan, Webhooks & Usage. People can export their own data, opt out of directory information, file requests and erase their account under Security & privacy. Administrators answer those requests, and set how long records are kept, on this page.',
       },
     ];
 

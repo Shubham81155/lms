@@ -19545,6 +19545,7 @@ export interface operations {
                             holdExpiresAt: string | null;
                             expired: boolean;
                         };
+                        applicantMailed: boolean;
                     };
                 };
             };

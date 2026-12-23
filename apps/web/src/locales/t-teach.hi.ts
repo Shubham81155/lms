@@ -82,6 +82,7 @@ export const teachHi: Record<keyof typeof teachEn, string> = {
   'teach.cal.confirmDelete': '“{title}” हटाएँ? शिक्षार्थी इसे फिर नहीं देख पाएँगे।',
   'teach.cal.deleteEvent': 'घटना हटाएँ',
   'teach.cal.keep': 'रहने दें',
+  'teach.cal.noCourses': 'जब आप कोई पाठ्यक्रम पढ़ाने लगेंगे, तब घटनाएँ जोड़ सकेंगे।',
   'teach.cal.onlyStaff': 'केवल शिक्षक और प्रशासक ही घटनाएँ जोड़ सकते हैं।',
   'teach.cal.new': '+ नई घटना',
   'teach.cal.fieldTitle': 'शीर्षक',
@@ -105,6 +106,8 @@ export const teachHi: Record<keyof typeof teachEn, string> = {
   'teach.roster.title': 'शिक्षार्थी',
   'teach.roster.subtitle':
     'प्रगति उन पाठों के अनुसार बढ़ती है जो शिक्षार्थी पूरे करते हैं। केवल आप ही दर्ज कर सकते हैं कि किसी शिक्षार्थी ने पाठ्यक्रम पूरा किया।',
+  'teach.roster.subtitleAssistant':
+    'प्रगति उन पाठों के अनुसार बढ़ती है जो शिक्षार्थी पूरे करते हैं। केवल प्रशिक्षक या प्रशासक ही दर्ज कर सकते हैं कि किसी शिक्षार्थी ने पाठ्यक्रम पूरा किया।',
   'teach.roster.course': 'पाठ्यक्रम',
   'teach.roster.close': 'बंद करें',
   'teach.roster.loading': 'लोड हो रहा है…',

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { useApiData } from '@/hooks/useApiData';
+import { useT } from '@/lib/i18n';
 
 interface Launch {
   url: string;
@@ -14,6 +15,7 @@ interface Launch {
  * player page there tells us, by postMessage, when the package reports progress.
  */
 export const ScormFrame: React.FC<{ packageId: string; title: string; onCompleted?: () => void }> = ({ packageId, title, onCompleted }) => {
+  const t = useT();
   const launch = useApiData<{ data: Launch }>(`/api/v1/scorm-packages/${packageId}/launch`);
   const data = launch.data?.data;
   const done = useRef(onCompleted);
@@ -30,12 +32,12 @@ export const ScormFrame: React.FC<{ packageId: string; title: string; onComplete
     return () => window.removeEventListener('message', onMessage);
   }, [data]);
 
-  if (launch.isLoading) return <p className="py-10 text-center text-xs text-ink-muted">Loading the activity…</p>;
+  if (launch.isLoading) return <p className="py-10 text-center text-xs text-ink-muted">{t('scorm.loading')}</p>;
   if (launch.error || !data) {
     return (
       <div role="alert" className="rounded-2xl border border-danger/30 bg-danger/10 p-6 text-center">
-        <p className="text-sm font-bold text-danger">This activity cannot be opened</p>
-        <p className="mt-1.5 text-xs text-ink-muted">{launch.error ?? 'Try again later.'}</p>
+        <p className="text-sm font-bold text-danger">{t('scorm.cannotOpen')}</p>
+        <p className="mt-1.5 text-xs text-ink-muted">{launch.error ?? t('scorm.later')}</p>
       </div>
     );
   }

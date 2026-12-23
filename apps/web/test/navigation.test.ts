@@ -70,12 +70,13 @@ describe('role gating', () => {
     const ta = keys('TEACHING_ASSISTANT');
     expect(ta).not.toContain('builder');
     expect(ta).not.toContain('analytics');
-    expect(ta).toEqual(expect.arrayContaining(['grading', 'questionbank', 'calendar']));
+    expect(ta).not.toContain('questionbank');
+    expect(ta).toEqual(expect.arrayContaining(['grading', 'calendar']));
   });
 
   it('shows everything to instructors and administrators', () => {
     for (const role of ['INSTRUCTOR', 'TENANT_ADMIN', 'SUPER_ADMIN']) {
-      expect(keys(role)).toEqual(expect.arrayContaining(['builder', 'analytics']));
+      expect(keys(role)).toEqual(expect.arrayContaining(['builder', 'questionbank', 'analytics']));
     }
   });
 

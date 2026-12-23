@@ -424,6 +424,7 @@ describe('the platform operator decides', () => {
     expect((await op.post(`/api/v1/operator/requests/${r.id}/reject`).send({ reason: 'no' })).status).toBe(400);
     const res = await op.post(`/api/v1/operator/requests/${r.id}/reject`).send({ reason: 'We only serve accredited institutions.' });
     expect(res.status).toBe(200);
+    expect(res.body.applicantMailed).toBe(true);
     expect(res.body.data).toMatchObject({
       status: 'REJECTED',
       decisionNote: 'We only serve accredited institutions.',
@@ -438,6 +439,21 @@ describe('the platform operator decides', () => {
     // A rejected request frees the address, and the list by status shows it.
     expect(await availability('second-college')).toMatchObject({ slug: 'second-college', available: true });
     expect(await pendingSlugs('?status=REJECTED')).toEqual(['second-college']);
+  });
+
+  it('says so when the applicant could not be e-mailed about a rejection', async () => {
+    await submit('unmailed-college');
+    const op = await as('operator', 'ops');
+    const r = await requestFor('unmailed-college');
+    mailer.setMailer({
+      async send() {
+        throw new Error('SMTP down');
+      },
+    });
+    const res = await op.post(`/api/v1/operator/requests/${r.id}/reject`).send({ reason: 'Not an institution we know.' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ applicantMailed: false, data: { status: 'REJECTED' } });
+    await admin.organizationRequest.delete({ where: { id: r.id } });
   });
 });
 

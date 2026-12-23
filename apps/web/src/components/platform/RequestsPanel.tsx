@@ -196,8 +196,13 @@ const RequestCard: React.FC<{
     });
   const reject = () =>
     run(async () => {
-      await api.post(`/api/v1/operator/requests/${r.id}/reject`, { reason: reason.trim() });
-      onDecided(t('operator.req.msg.rejected', { name: r.organizationName, email: r.contactEmail }));
+      const res = await api.post<{ applicantMailed: boolean }>(`/api/v1/operator/requests/${r.id}/reject`, { reason: reason.trim() });
+      onDecided(
+        t(res.applicantMailed ? 'operator.req.msg.rejected' : 'operator.req.msg.rejectedNoMail', {
+          name: r.organizationName,
+          email: r.contactEmail,
+        })
+      );
     });
 
   return (

@@ -88,8 +88,8 @@ export const PrivacySettings: React.FC<{ onClose: () => void; onOpenProfile?: ()
           {onOpenProfile && (
             <div className="flex items-center justify-between p-4 rounded-2xl bg-brand/10 border border-brand/20">
               <div className="space-y-0.5">
-                <p className="text-xs font-bold text-ink">Account credentials & photo</p>
-                <p className="text-[11px] text-ink-muted">Update your profile picture, display name, or login password</p>
+                <p className="text-xs font-bold text-ink">{t('account.card.title')}</p>
+                <p className="text-[11px] text-ink-muted">{t('account.card.body')}</p>
               </div>
               <button
                 type="button"
@@ -99,7 +99,7 @@ export const PrivacySettings: React.FC<{ onClose: () => void; onOpenProfile?: ()
                 }}
                 className="px-3 py-1.5 bg-brand hover:bg-brand-hover text-on-brand rounded-xl text-xs font-semibold transition-all shrink-0 ml-3"
               >
-                Profile & Password
+                {t('account.card.open')}
               </button>
             </div>
           )}

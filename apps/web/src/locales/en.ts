@@ -5,6 +5,7 @@ import { billingEn } from './billing.en';
 import { plansEn } from './plans.en';
 import { learnEn } from './s-learn.en';
 import { workEn } from './s-work.en';
+import { accountEn } from './s-account.en';
 import { communityEn } from './s-community.en';
 import { privacyEn } from './s-privacy.en';
 import { gradingEn } from './t-grading.en';
@@ -30,6 +31,7 @@ export const en = {
   ...plansEn,
   ...learnEn,
   ...workEn,
+  ...accountEn,
   ...communityEn,
   ...privacyEn,
   ...gradingEn,

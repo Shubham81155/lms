@@ -4,6 +4,21 @@ import type { operatorEn } from './o-operator.en';
 export const operatorHi: Record<keyof typeof operatorEn, string> = {
   // Shared
   'operator.cancel': 'रद्द करें',
+  'operator.team.intro': 'प्लेटफ़ॉर्म प्रशासक, जिनके पास प्लेटफ़ॉर्म संचालक संगठन में सुपर प्रशासक के अधिकार हैं।',
+  'operator.team.invite': 'संचालक को आमंत्रित करें',
+  'operator.team.inviteTitle': 'प्लेटफ़ॉर्म संचालक को आमंत्रित करें',
+  'operator.team.firstName': 'पहला नाम',
+  'operator.team.lastName': 'उपनाम',
+  'operator.team.email': 'संस्थागत / संचालक ई-मेल',
+  'operator.team.sending': 'आमंत्रण भेजा जा रहा है…',
+  'operator.team.send': 'आमंत्रण भेजें',
+  'operator.team.active': 'टीम के सदस्य',
+  'operator.team.loading': 'संचालकों की टीम लोड हो रही है…',
+  'operator.team.none': 'कोई संचालक नहीं मिला।',
+  'operator.team.you': 'आप',
+  'operator.team.lastActive': 'पिछली बार सक्रिय: {date}',
+  'operator.team.count.one': '{count} संचालक',
+  'operator.team.count.other': '{count} संचालक',
   'operator.team.invited': '{email} को आमंत्रण भेज दिया गया है।',
   'operator.team.inviteFailed': '{email} को जोड़ दिया गया है, पर आमंत्रण ई-मेल नहीं भेजा जा सका। मेल चालू होने पर इसे दोबारा भेजें।',
   'operator.team.noMail':
@@ -227,5 +242,6 @@ export const operatorHi: Record<keyof typeof operatorEn, string> = {
   'operator.req.rejectButton': 'अनुरोध अस्वीकार करें',
   'operator.req.reasonShort': 'कम से कम 5 अक्षरों का कारण दें।',
   'operator.req.msg.approved': '"{name}" मंज़ूर होकर बन गया है। {invite}',
+  'operator.req.msg.rejectedNoMail': '"{name}" अस्वीकार कर दिया गया, पर {email} को ई-मेल नहीं भेजा जा सका। कृपया उन्हें कारण स्वयं बताएँ।',
   'operator.req.msg.rejected': '"{name}" अस्वीकार कर दिया गया। {email} को कारण बता दिया गया है।',
 };

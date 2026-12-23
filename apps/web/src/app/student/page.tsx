@@ -21,7 +21,7 @@ import { StudentTodoSidebar } from '@/components/student/StudentTodoSidebar';
 import type { AnnouncementItem, DisplayCourse, TodoItem } from '@/components/student/types';
 import { useAuth } from '@/context/AuthContext';
 import { useAiStatus } from '@/hooks/useAi';
-import { useMyEnrollments, useEnrollmentStats } from '@/hooks/useEnrollments';
+import { isCourseOpen, useMyEnrollments, useEnrollmentStats } from '@/hooks/useEnrollments';
 import { useOpenIntent } from '@/hooks/useOpenIntent';
 import { useApiData } from '@/hooks/useApiData';
 import { api } from '@/lib/api';
@@ -127,6 +127,7 @@ export default function StudentDashboard() {
       id: e.courseId,
       enrollmentId: e.id,
       open: e.status === 'ENROLLED' || e.status === 'IN_PROGRESS',
+      available: isCourseOpen(e),
       code: e.course?.code ?? '',
       title: e.course?.title ?? t('work.student.courseFallback'),
       progress: Math.round(e.progressPercent || 0),
@@ -140,7 +141,7 @@ export default function StudentDashboard() {
   // A link from a notification or email can ask for a panel (see lib/deeplink).
   useOpenIntent(!isLoadingEnrollments, {
     course: (id) => {
-      const c = displayCourses.find((x) => x.id === id && x.open);
+      const c = displayCourses.find((x) => x.id === id && x.open && x.available);
       if (c) setActiveLessonCourse({ id: c.id, code: c.code, title: c.title, startOn: 'home' });
     },
     forum: (id) => {
@@ -316,7 +317,7 @@ export default function StudentDashboard() {
 
       {showForum && (
         <DiscussionForum
-          courseCode={displayCourses[0]?.code}
+          courseCode={displayCourses.find((c) => c.available)?.code}
           courseId={forumCourseId}
           onClose={() => {
             setShowForum(false);
@@ -348,7 +349,7 @@ export default function StudentDashboard() {
       {showAiTutor && (
         <AiTutorModal
           courses={displayCourses
-            .filter((c) => c.open || c.status === 'completed')
+            .filter((c) => c.available && (c.open || c.status === 'completed'))
             .map((c) => ({ id: c.id, code: c.code, title: c.title }))}
           onClose={() => setShowAiTutor(false)}
         />

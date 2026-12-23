@@ -151,7 +151,7 @@ export const CourseRoster: React.FC<{
         <div className="flex flex-wrap items-center gap-3 border-b border-line bg-canvas px-4 py-4 sm:gap-4 sm:px-6">
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-bold text-ink">{t('teach.roster.title')}</h3>
-            <p className="text-xs text-ink-muted">{t('teach.roster.subtitle')}</p>
+            <p className="text-xs text-ink-muted">{t(canManage ? 'teach.roster.subtitle' : 'teach.roster.subtitleAssistant')}</p>
           </div>
           <div className="order-last w-full sm:order-none sm:w-auto">
             <select

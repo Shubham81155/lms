@@ -527,7 +527,7 @@ router.post(
     });
     if (decided.count !== 1) throw new HttpError(409, 'This request has already been decided');
 
-    await mailApplicant(
+    const applicantMailed = await mailApplicant(
       request.contactEmail,
       'Your organisation request',
       `Hello ${request.contactFirstName},\n\nThank you for your interest. We are not able to set up ${request.organizationName} on the learning platform at this time.\n\nRequested address: ${requestedAddress(request.slug)}\n\nReason: ${reason}\n\nIf you have questions, reply to this email.`
@@ -544,6 +544,7 @@ router.post(
     });
     return res.json({
       data: requestView(await basePrisma.organizationRequest.findUniqueOrThrow({ where: { id }, select: requestSelect })),
+      applicantMailed,
     });
   })
 );

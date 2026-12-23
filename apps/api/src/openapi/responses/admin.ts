@@ -573,7 +573,10 @@ export const RESPONSES: ResponseTable = {
     response: ok(z.object({ data: z.object({ request: OrganizationRequest, organization: OperatorTenant, invitation: Invitation }) })),
     errors: [400, 404, 409],
   },
-  'POST /api/v1/operator/requests/:id/reject': { response: ok(z.object({ data: OrganizationRequest })), errors: [400, 404, 409] },
+  'POST /api/v1/operator/requests/:id/reject': {
+    response: ok(z.object({ data: OrganizationRequest, applicantMailed: z.boolean() })),
+    errors: [400, 404, 409],
+  },
   'GET /api/v1/organizations/availability': {
     response: ok(
       z.object({

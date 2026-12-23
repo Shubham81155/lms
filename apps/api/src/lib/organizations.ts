@@ -352,13 +352,15 @@ export async function operatorTenant() {
   return basePrisma.tenant.findUnique({ where: { slug: config.PLATFORM_OPERATOR_TENANT }, select: { id: true, slug: true } });
 }
 
-/** Mails the applicant; mail problems are logged, never fatal (the request itself is what matters). */
-export async function mailApplicant(to: string, subject: string, text: string): Promise<void> {
-  if (!mailDelivers()) return;
+/** Mails the applicant and says whether it went out; mail problems are logged, never fatal (the request itself is what matters). */
+export async function mailApplicant(to: string, subject: string, text: string): Promise<boolean> {
+  if (!mailDelivers()) return false;
   try {
     await sendMail({ to, subject, text });
+    return true;
   } catch (err) {
     logger.warn({ err }, 'could not e-mail an organisation applicant');
+    return false;
   }
 }
 

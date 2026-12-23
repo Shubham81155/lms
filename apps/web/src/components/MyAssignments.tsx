@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { FileText, Upload, X } from 'lucide-react';
 import { api } from '@/lib/api';
-import { useMyEnrollments } from '@/hooks/useEnrollments';
+import { isCourseOpen, useMyEnrollments } from '@/hooks/useEnrollments';
 import { useAction, useApiData } from '@/hooks/useApiData';
 import { Banner } from '@/components/admin/IdentityPanels';
 import { SubmissionHistory } from '@/components/SubmissionHistory';
@@ -307,14 +307,17 @@ export const MyAssignments: React.FC<{ onClose: () => void; courseId?: string }>
   useEscapeKey(onClose);
   const t = useT();
   const { enrollments, isLoading } = useMyEnrollments();
-  const active = enrollments.filter((e) => e.status !== 'DROPPED');
+  // A course that is a draft again, or archived, cannot be opened by its learners.
+  const active = enrollments.filter((e) => e.status !== 'DROPPED' && isCourseOpen(e));
   const [courseId, setCourseId] = useState(initialCourseId ?? '');
   useEffect(() => {
-    if (!courseId && active.length) setCourseId(active[0].courseId);
-  }, [active, courseId]);
+    if (isLoading) return;
+    if (!active.some((e) => e.courseId === courseId)) setCourseId(active[0]?.courseId ?? '');
+  }, [active, courseId, isLoading]);
 
-  const list = useApiData<{ data: Assignment[] }>(courseId ? `/api/v1/courses/${courseId}/assignments` : null);
-  const appeals = useApiData<{ data: Appeal[] }>(courseId ? `/api/v1/courses/${courseId}/appeals` : null);
+  const ready = active.some((e) => e.courseId === courseId);
+  const list = useApiData<{ data: Assignment[] }>(ready ? `/api/v1/courses/${courseId}/assignments` : null);
+  const appeals = useApiData<{ data: Appeal[] }>(ready ? `/api/v1/courses/${courseId}/appeals` : null);
 
   return (
     <div
@@ -324,38 +327,45 @@ export const MyAssignments: React.FC<{ onClose: () => void; courseId?: string }>
       aria-label={t('work.assign.title')}
     >
       <div className="bg-surface border border-line rounded-3xl w-full max-w-3xl h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-        <div className="bg-canvas border-b border-line px-6 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-2xl bg-success/20 border border-success/30 flex items-center justify-center text-success">
+        <div className="bg-canvas border-b border-line px-4 sm:px-6 py-4 flex flex-wrap items-center gap-3 sm:gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="hidden sm:flex h-9 w-9 shrink-0 rounded-2xl bg-success/20 border border-success/30 items-center justify-center text-success">
               <FileText className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="font-bold text-base text-ink">{t('work.assign.title')}</h3>
               <p className="text-xs text-ink-muted">{t('work.assign.subtitle')}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <select className={input} aria-label={t('work.assign.course')} value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+          <div className="order-last w-full sm:order-none sm:w-auto">
+            <select
+              className={`${input} w-full sm:max-w-xs`}
+              aria-label={t('work.assign.course')}
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+            >
               {active.map((e) => (
                 <option key={e.courseId} value={e.courseId}>
                   {e.course?.code} · {e.course?.title}
                 </option>
               ))}
             </select>
-            <button
-              onClick={onClose}
-              aria-label={t('common.close')}
-              className="p-1 rounded-xl hover:bg-raised text-ink-muted hover:text-ink"
-            >
-              <X className="h-5 w-5" />
-            </button>
           </div>
+          <button
+            onClick={onClose}
+            aria-label={t('common.close')}
+            className="shrink-0 p-1 rounded-xl hover:bg-raised text-ink-muted hover:text-ink"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
         <div className="flex-1 overflow-y-auto p-6">
           {isLoading ? (
             <div className="text-xs text-ink-subtle">{t('common.loading')}</div>
           ) : !courseId ? (
-            <div className="text-xs text-ink-subtle p-10 text-center">{t('work.assign.enrolFirst')}</div>
+            <div className="text-xs text-ink-subtle p-10 text-center">
+              {t(enrollments.some((e) => e.status !== 'DROPPED') ? 'work.assign.noneOpen' : 'work.assign.enrolFirst')}
+            </div>
           ) : list.error ? (
             <Banner kind="error">{list.error}</Banner>
           ) : (list.data?.data ?? []).length === 0 ? (
