@@ -45,6 +45,7 @@ export const learnEn = {
   'learn.lesson.done.default': 'You have finished every lesson.',
   'learn.lesson.openSandbox': 'Open the code sandbox',
   'learn.lesson.openDocument': 'Open the document',
+  'learn.lesson.notAttached': 'The video, document or link for this lesson has not been added yet.',
   'learn.lesson.openNewTab': 'Open in a new tab',
   'learn.lesson.previous': 'Previous lesson',
   'learn.lesson.next': 'Next lesson',

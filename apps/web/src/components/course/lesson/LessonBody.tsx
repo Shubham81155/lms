@@ -16,6 +16,12 @@ const NoContent: React.FC = () => {
   );
 };
 
+/** Shown under a lesson's text when its video, document or tool has not been added yet. */
+const NotAttached: React.FC = () => {
+  const { t } = useLocale();
+  return <p className="text-xs text-ink-muted">{t('learn.lesson.notAttached')}</p>;
+};
+
 export const LessonBody: React.FC<{
   lesson: Lesson;
   userEmail?: string;
@@ -54,6 +60,7 @@ export const LessonBody: React.FC<{
           !textBlock && <NoContent />
         )}
         {textBlock}
+        {textBlock && !lesson.mediaUrl && <NotAttached />}
       </div>
     );
   }
@@ -95,6 +102,7 @@ export const LessonBody: React.FC<{
         </a>
       )}
       {!textBlock && !link && <NoContent />}
+      {textBlock && !link && lesson.contentType !== 'RICHTEXT' && <NotAttached />}
     </div>
   );
 };

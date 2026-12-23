@@ -47,6 +47,7 @@ export const learnHi: Record<keyof typeof learnEn, string> = {
   'learn.lesson.done.default': 'आपने सभी पाठ पूरे कर लिए हैं।',
   'learn.lesson.openSandbox': 'कोड सैंडबॉक्स खोलें',
   'learn.lesson.openDocument': 'दस्तावेज़ खोलें',
+  'learn.lesson.notAttached': 'इस पाठ का वीडियो, दस्तावेज़ या लिंक अभी जोड़ा नहीं गया है।',
   'learn.lesson.openNewTab': 'नए टैब में खोलें',
   'learn.lesson.previous': 'पिछला पाठ',
   'learn.lesson.next': 'अगला पाठ',

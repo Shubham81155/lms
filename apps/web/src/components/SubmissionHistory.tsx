@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { History } from 'lucide-react';
 import { useApiData } from '@/hooks/useApiData';
+import { FileLink } from '@/components/FileLink';
 import { useT } from '@/lib/i18n';
 
 interface Version {
@@ -69,11 +70,7 @@ export const SubmissionHistory: React.FC<{ assignmentId: string; submissionId: s
                   </span>
                 </div>
                 {v.submissionText && <p className="max-h-32 overflow-y-auto whitespace-pre-wrap text-xs text-ink">{v.submissionText}</p>}
-                {v.fileUrl && (
-                  <a className="break-all text-brand-fg underline" href={v.fileUrl} target="_blank" rel="noopener noreferrer">
-                    {v.fileUrl}
-                  </a>
-                )}
+                {v.fileUrl && <FileLink url={v.fileUrl} />}
                 {!v.submissionText && !v.fileUrl && <p className="text-ink-subtle">{t('history.removed')}</p>}
               </div>
             ))}

@@ -68,10 +68,10 @@ describe('the course card', () => {
     nextLesson: { id: 'l', title: 'Cells', moduleTitle: 'One' },
   };
   const no = () => {};
-  const show = (available: boolean) =>
+  const show = (available: boolean, extra: Partial<DisplayCourse> = {}) =>
     render(
       <StudentCourseCard
-        course={{ ...course, available }}
+        course={{ ...course, available, ...extra }}
         isLeaving={false}
         leaveBusy={false}
         onOpenHome={no}
@@ -89,6 +89,13 @@ describe('the course card', () => {
     show(false);
     expect(screen.getByText(/isn't open right now/)).toBeTruthy();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Leave course']);
+  });
+
+  it('does not ask a learner to start a course the teacher already recorded as completed', () => {
+    show(true, { open: false, status: 'completed', progress: 100 });
+    expect(screen.getByText('Course finished')).toBeTruthy();
+    expect(screen.queryByText('Start')).toBeNull();
+    expect(screen.queryByText(/0 of 2 done/)).toBeNull();
   });
 
   it('keeps every button while the course is open', () => {

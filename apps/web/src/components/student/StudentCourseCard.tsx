@@ -31,6 +31,8 @@ export const StudentCourseCard: React.FC<{
   onOpenCertificate,
 }) => {
   const t = useT();
+  // Completed (or marked not passed) by the teacher: what is left of the lessons no longer matters.
+  const next = course.open ? course.nextLesson : null;
   return (
     <div className="bg-surface border border-line hover:border-line rounded-2xl p-5 flex flex-col justify-between transition-all group shadow-lg">
       <div className="space-y-3">
@@ -69,23 +71,23 @@ export const StudentCourseCard: React.FC<{
               <span>
                 {course.lessons.total === 0
                   ? t('student.lessonState.course')
-                  : !course.nextLesson
-                    ? t('student.lessonState.finished')
+                  : !next
+                    ? t(course.open ? 'student.lessonState.finished' : 'student.lessonState.closed')
                     : course.lessons.completed === 0
                       ? t('student.lessonState.start')
                       : t('student.lessonState.continue')}
               </span>
               <span className="text-brand-fg group-hover/les:translate-x-0.5 transition-transform flex items-center gap-0.5 font-bold">
-                {course.nextLesson ? t('student.open') : t('student.review')}
+                {next ? t('student.open') : t('student.review')}
               </span>
             </div>
             <div className="text-ink font-medium truncate mt-0.5">
-              {course.nextLesson ? course.nextLesson.title : course.lessons.total === 0 ? t('student.noLessons') : t('student.goAgain')}
+              {next ? next.title : course.lessons.total === 0 ? t('student.noLessons') : t('student.goAgain')}
             </div>
-            {course.nextLesson && (
+            {next && (
               <div className="text-[10px] text-ink-subtle truncate">
                 {t('student.lessonsDone', {
-                  moduleTitle: course.nextLesson.moduleTitle,
+                  moduleTitle: next.moduleTitle,
                   completed: course.lessons.completed,
                   total: course.lessons.total,
                 })}
