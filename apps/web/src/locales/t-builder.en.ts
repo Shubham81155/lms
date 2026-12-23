@@ -47,6 +47,7 @@ export const builderEn = {
   'builder.lesson.aria.upload': 'Upload a file for {label}',
   'builder.lesson.uploadedFile': 'Uploaded file',
   'builder.lesson.uploadedFileNamed': 'Uploaded file: {name}',
+  'builder.lesson.nothingAttached': 'Nothing attached yet: learners will see only the text.',
   'builder.lesson.uploading': 'Uploading…',
   'builder.lesson.upload': 'Upload',
   'builder.lesson.view': 'View',
@@ -179,7 +180,7 @@ export const builderEn = {
   // Copy a course
   'builder.copy.title': 'Copy {code}',
   'builder.copy.titleFallback': 'Copy course',
-  'builder.copy.created': 'Created {code} as a draft. Check it, then publish it from Settings.',
+  'builder.copy.created': 'Created {code} as a draft. Check it, then publish it under Content → Status.',
   'builder.copy.summary':
     'Copied {modules} module(s) with {lessons} lesson(s), {quizzes} quiz(zes) with {questions} question(s), {assignments} assignment(s), {categories}, {bank} question-bank item(s){files}.',
   'builder.copy.categories.one': '{count} grade category',

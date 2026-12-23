@@ -601,6 +601,10 @@ export const RESPONSES: ResponseTable = {
     ),
     errors: [400, 403, 404, 413, 415, 422, 503],
   },
+  'GET /api/v1/files/:id/info': {
+    response: data(z.object({ id: z.string(), filename: z.string(), contentType: z.string(), sizeBytes: z.number() })),
+    errors: [400, 403, 404, 410],
+  },
   'GET /api/v1/files/:id': {
     response: {
       status: 200,

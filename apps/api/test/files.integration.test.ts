@@ -128,6 +128,20 @@ describe('downloading', () => {
     expect((await request(app).get(mine.url)).status).toBe(401);
   });
 
+  it('tells the name of a file to exactly the people who may open it', async () => {
+    const info = `${mine.url}/info`;
+    for (const who of ['s1', 'teacher']) {
+      const res = await (await as(who)).get(info);
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual({ id: mine.id, filename: 'My essay ✓.pdf', contentType: 'application/pdf', sizeBytes: PDF.length });
+    }
+    expect((await (await as('s2')).get(info)).status).toBe(404);
+    expect((await (await as('other-teacher')).get(info)).status).toBe(403);
+    expect((await request(app).get(info)).status).toBe(401);
+    expect((await (await as('s2')).get(`${lessonFile.url}/info`)).status).toBe(200);
+    expect((await (await as('outsider')).get(`${lessonFile.url}/info`)).status).toBe(403);
+  });
+
   it('serves lesson media to everyone in the course', async () => {
     expect((await (await as('s2')).get(lessonFile.url)).status).toBe(200);
     expect((await (await as('outsider')).get(lessonFile.url)).status).toBe(403);

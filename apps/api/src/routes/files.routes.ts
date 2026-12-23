@@ -171,6 +171,36 @@ async function handleUpload(req: Request, res: Response) {
   });
 }
 
+/** The file, once it is clear that the caller may read it; otherwise 404 (or 410 when it was withdrawn). */
+async function readableFile(req: Request) {
+  const file = await prisma.storedFile.findFirst({ where: { id: idSchema.parse(req.params.id), tenantId: tenantIdOf(req) } });
+  if (!file) throw new HttpError(404, 'File not found');
+  if (file.scanStatus === 'INFECTED') throw new HttpError(410, 'This file was withdrawn because a virus scan found malware in it.');
+
+  if (file.purpose !== 'AVATAR') {
+    if (!file.courseId) throw new HttpError(404, 'File not found');
+    const access = await requireContentAccess(req, file.courseId);
+    const user = req.user!;
+    const staffOnly =
+      file.purpose === 'SCORM_PACKAGE' ||
+      file.purpose === 'COURSE_IMPORT' ||
+      (file.purpose === 'ASSIGNMENT_SUBMISSION' && file.ownerId !== user.id);
+    if (staffOnly && !access.isStaff && !canSeeAllCourses(user.role)) {
+      throw new HttpError(404, 'File not found');
+    }
+  }
+  return file;
+}
+
+/** GET /api/v1/files/:id/info: the file's name, type and size, so that links can show the name. Same access as the file. */
+router.get(
+  '/:id/info',
+  route('Failed to look up the file', async (req, res) => {
+    const { id, filename, contentType, sizeBytes } = await readableFile(req);
+    return res.json({ data: { id, filename, contentType, sizeBytes } });
+  })
+);
+
 /**
  * GET /api/v1/files/:id
  * Streams the file (local storage) or redirects to a link that works for five minutes (S3).
@@ -178,22 +208,7 @@ async function handleUpload(req: Request, res: Response) {
 router.get(
   '/:id',
   route('Failed to download the file', async (req, res) => {
-    const file = await prisma.storedFile.findFirst({ where: { id: idSchema.parse(req.params.id), tenantId: tenantIdOf(req) } });
-    if (!file) throw new HttpError(404, 'File not found');
-    if (file.scanStatus === 'INFECTED') throw new HttpError(410, 'This file was withdrawn because a virus scan found malware in it.');
-
-    if (file.purpose !== 'AVATAR') {
-      if (!file.courseId) throw new HttpError(404, 'File not found');
-      const access = await requireContentAccess(req, file.courseId);
-      const user = req.user!;
-      const staffOnly =
-        file.purpose === 'SCORM_PACKAGE' ||
-        file.purpose === 'COURSE_IMPORT' ||
-        (file.purpose === 'ASSIGNMENT_SUBMISSION' && file.ownerId !== user.id);
-      if (staffOnly && !access.isStaff && !canSeeAllCourses(user.role)) {
-        throw new HttpError(404, 'File not found');
-      }
-    }
+    const file = await readableFile(req);
 
     const inline = ALLOWED_TYPES[file.contentType]?.inline ?? false;
     const signed = await storage().signedDownloadUrl(file.storageKey, { filename: file.filename, contentType: file.contentType, inline });

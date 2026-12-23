@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAction } from '@/hooks/useApiData';
 import { Banner } from '@/components/admin/IdentityPanels';
+import { FileLink } from '@/components/FileLink';
 import { SubmissionHistory } from '@/components/SubmissionHistory';
 import { rubricDraft } from '@/lib/forms';
 import { useT } from '@/lib/i18n';
@@ -61,11 +62,7 @@ export const GradePanel: React.FC<{ assignment: Assignment; sub: Submission; can
           <span className="text-ink-subtle">{t('grading.as.submittedOn', { date: t.date(sub.submittedAt, DAY_TIME) })}</span>
         </div>
         {sub.submissionText && <p className="text-xs text-ink whitespace-pre-wrap max-h-48 overflow-y-auto">{sub.submissionText}</p>}
-        {sub.fileUrl && (
-          <a className="text-xs text-brand-fg underline break-all" href={sub.fileUrl} target="_blank" rel="noopener noreferrer">
-            {sub.fileUrl}
-          </a>
-        )}
+        {sub.fileUrl && <FileLink url={sub.fileUrl} className="text-xs" />}
         <SubmissionHistory key={sub.submittedAt} assignmentId={assignment.id} submissionId={sub.id} />
         {sub.plagiarismScore !== null && (
           <div className={`text-[11px] ${sub.plagiarismScore >= 30 ? 'text-danger' : 'text-success'}`}>

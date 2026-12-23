@@ -250,6 +250,7 @@ export const hi: Record<MessageKey, string> = {
   'student.finalGrade': 'अंतिम ग्रेड: {grade}%',
   'student.lessonState.course': 'पाठ्यक्रम',
   'student.lessonState.finished': 'सभी पाठ पूरे हुए',
+  'student.lessonState.closed': 'पाठ्यक्रम समाप्त',
   'student.lessonState.start': 'शुरू करें',
   'student.lessonState.continue': 'जारी रखें',
   'student.open': 'खोलें →',

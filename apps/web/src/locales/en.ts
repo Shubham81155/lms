@@ -256,6 +256,7 @@ export const en = {
   'student.finalGrade': 'Final grade: {grade}%',
   'student.lessonState.course': 'Course',
   'student.lessonState.finished': 'All lessons finished',
+  'student.lessonState.closed': 'Course finished',
   'student.lessonState.start': 'Start',
   'student.lessonState.continue': 'Continue',
   'student.open': 'Open →',

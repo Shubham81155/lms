@@ -46,6 +46,7 @@ export const builderHi: Record<keyof typeof builderEn, string> = {
   'builder.lesson.aria.upload': '{label} के लिए फ़ाइल अपलोड करें',
   'builder.lesson.uploadedFile': 'अपलोड की गई फ़ाइल',
   'builder.lesson.uploadedFileNamed': 'अपलोड की गई फ़ाइल: {name}',
+  'builder.lesson.nothingAttached': 'अभी कुछ नहीं जोड़ा गया है: शिक्षार्थियों को केवल पाठ दिखेगा।',
   'builder.lesson.uploading': 'अपलोड हो रहा है…',
   'builder.lesson.upload': 'अपलोड करें',
   'builder.lesson.view': 'देखें',
@@ -173,7 +174,7 @@ export const builderHi: Record<keyof typeof builderEn, string> = {
 
   'builder.copy.title': '{code} की प्रतिलिपि बनाएँ',
   'builder.copy.titleFallback': 'पाठ्यक्रम की प्रतिलिपि बनाएँ',
-  'builder.copy.created': '{code} ड्राफ़्ट के रूप में बन गया। इसे जाँचें, फिर सेटिंग से प्रकाशित करें।',
+  'builder.copy.created': '{code} ड्राफ़्ट के रूप में बन गया। इसे जाँचें, फिर सामग्री → स्थिति में जाकर प्रकाशित करें।',
   'builder.copy.summary':
     '{modules} मॉड्यूल ({lessons} पाठ सहित), {quizzes} क्विज़ ({questions} प्रश्न सहित), {assignments} असाइनमेंट, {categories}, {bank} प्रश्न-बैंक आइटम{files} कॉपी किए गए।',
   'builder.copy.categories.one': '{count} ग्रेड श्रेणी',

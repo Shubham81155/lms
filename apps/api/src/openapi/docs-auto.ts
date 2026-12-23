@@ -392,6 +392,9 @@ export const AUTO_DOCS: Record<string, Pick<OperationDoc, 'summary' | 'query' | 
       'Upload a file: the request body is the file itself (not multipart) with its Content-Type, at most UPLOAD_MAX_MB. Submission files: enrolled learners; lesson media: course editors. Link it as data.url. With a virus scanner set (CLAMAV_URL) the file is scanned first: 422 when malware is found (audited), 503 while the scanner cannot answer. Audited.',
     query: r_files.uploadQuery,
   },
+  'GET /api/v1/files/:id/info': {
+    summary: 'The name, type and size of an uploaded file. Same access rules as downloading it.',
+  },
   'GET /api/v1/files/:id': {
     summary:
       'Download an uploaded file: streamed (local storage) or a 302 to a five-minute link (S3). Submission files: the uploader and course staff; lesson media: anyone who can read the course. 410 for a file a later virus scan found malware in.',

@@ -55,7 +55,7 @@ export const versionsEn = {
     'Restore version {n}? The course goes back to the content of this version and becomes a draft: enrolled learners cannot open it until you publish it again. Lessons learners have finished are kept. The current course is saved as a backup version first.',
   'ver.restored': 'Restored. The course as it was before is saved as version {n}.',
   'ver.restoredKept': '{count} lesson(s) that learners have finished were kept although this version does not have them.',
-  'ver.restoredDraft': 'The course is now a draft. Check it, then publish it again from Settings.',
+  'ver.restoredDraft': 'The course is now a draft. Check it, then publish it again under Content → Status.',
   'ver.yes': 'Yes, restore',
 
   'imp.title': 'Import into {code}',

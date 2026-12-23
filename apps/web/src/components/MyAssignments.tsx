@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { isCourseOpen, useMyEnrollments } from '@/hooks/useEnrollments';
 import { useAction, useApiData } from '@/hooks/useApiData';
 import { Banner } from '@/components/admin/IdentityPanels';
+import { useUploadedFileName } from '@/components/FileLink';
 import { SubmissionHistory } from '@/components/SubmissionHistory';
 import { MAX_UPLOAD_MB, UPLOAD_ACCEPT, formatBytes, isUploadLink, uploadFile } from '@/lib/upload';
 import { appealDaysLeft, type Criterion } from '@/lib/forms';
@@ -152,6 +153,7 @@ const Card: React.FC<{ a: Assignment; appeals: Appeal[]; reloadAppeals: () => vo
       setUploading(false);
     }
   };
+  const storedName = useUploadedFileName(uploadedName ? null : file);
   const due = a.myDueAt !== undefined ? a.myDueAt : a.dueDate;
   const late = due && !sub && new Date(due) < new Date();
   const closed = !!a.acceptLateUntil && !a.extended && new Date(a.acceptLateUntil) < new Date();
@@ -250,7 +252,7 @@ const Card: React.FC<{ a: Assignment; appeals: Appeal[]; reloadAppeals: () => vo
               aria-label={t('work.assign.linkLabel')}
               placeholder={
                 isUploadLink(file)
-                  ? t('work.assign.attached', { name: uploadedName ?? t('work.assign.attachedDefault') })
+                  ? t('work.assign.attached', { name: uploadedName ?? storedName ?? t('work.assign.attachedDefault') })
                   : t('work.assign.linkPlaceholder')
               }
               value={isUploadLink(file) ? '' : file}

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Trash2, Upload } from 'lucide-react';
 import { UPLOAD_ACCEPT, isUploadLink, uploadFile } from '@/lib/upload';
+import { useUploadedFileName } from '@/components/FileLink';
 import { useT, type Translator } from '@/lib/i18n';
 
 export type LessonType = 'RICHTEXT' | 'VIDEO' | 'INTERACTIVE_CODE' | 'PDF_DOCUMENT' | 'EXTERNAL_LTI_TOOL' | 'SCORM_PACKAGE';
@@ -79,6 +80,8 @@ export const LessonFields: React.FC<LessonFieldsProps> = ({ lesson, label, onCha
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadedName, setUploadedName] = useState<string | null>(null);
+  const storedName = useUploadedFileName(uploadedName ? null : lesson.url);
+  const fileName = uploadedName ?? storedName;
   const accept = UPLOADABLE[lesson.type];
 
   const pick = async (file: File | undefined) => {
@@ -167,8 +170,8 @@ export const LessonFields: React.FC<LessonFieldsProps> = ({ lesson, label, onCha
             }}
             placeholder={
               isUploadLink(lesson.url)
-                ? uploadedName
-                  ? t('builder.lesson.uploadedFileNamed', { name: uploadedName })
+                ? fileName
+                  ? t('builder.lesson.uploadedFileNamed', { name: fileName })
                   : t('builder.lesson.uploadedFile')
                 : urlLabel
             }
@@ -200,6 +203,7 @@ export const LessonFields: React.FC<LessonFieldsProps> = ({ lesson, label, onCha
           )}
         </div>
       )}
+      {urlLabel && !lesson.url.trim() && !uploading && <p className="text-[11px] text-accent">{t('builder.lesson.nothingAttached')}</p>}
       {uploadError && (
         <p role="alert" className="text-[11px] text-danger">
           {uploadError}
