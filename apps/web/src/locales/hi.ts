@@ -58,6 +58,7 @@ export const hi: Record<MessageKey, string> = {
   'common.backToHome': 'मुख्य पृष्ठ पर लौटें',
   'common.signIn': 'साइन इन करें',
   'common.signOut': 'साइन आउट करें',
+  'common.signOutFailed': 'आप अभी भी साइन इन हैं: सर्वर से संपर्क नहीं हो सका। अपना कनेक्शन जाँचें और फिर से साइन आउट करें।',
   'common.registerOrganisation': 'अपना संगठन पंजीकृत करें',
   'common.emailPlaceholder': 'उदा. name@university.edu',
 

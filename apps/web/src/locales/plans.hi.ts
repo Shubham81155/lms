@@ -28,7 +28,7 @@ export const plansHi: Record<keyof typeof plansEn, string> = {
   'plans.form.hint':
     'सीट, कोर्स और स्टोरेज 1,00,00,000 तक की पूर्ण संख्याएँ होनी चाहिए (खाली: असीमित, सीट को छोड़कर)। कीमत रुपयों में, दशमलव के दो अंकों तक और कम से कम ₹1 होनी चाहिए।',
   'plans.assign.done': '{org} अब {plan} प्लान पर है।',
-  'plans.assign.none': '{org} का अब कोई प्लान नहीं है।',
+  'plans.assign.none': '{org} का अब कोई प्लान नहीं है। इसकी सुविधाएँ और सीट सीमा वैसी ही रहेंगी; उन्हें "संगठन" में बदलें।',
   'plans.assign.title': 'संगठन को प्लान दें',
   'plans.assign.org': 'संगठन',
   'plans.assign.choose': 'चुनें…',
@@ -37,6 +37,15 @@ export const plansHi: Record<keyof typeof plansEn, string> = {
   'plans.assign.seats': 'सीट (वैकल्पिक)',
   'plans.assign.inUse': '{count} उपयोग में',
   'plans.assign.submit': 'असाइन करें',
+  'plans.assign.removeAria': '{org} का प्लान हटाएँ?',
+  'plans.assign.removeBody': '{org} का कोई प्लान नहीं रहेगा। अगर उसका कोई बिना भुगतान वाला चेकआउट खुला है, तो वह बंद हो जाएगा।',
+  'plans.assign.removeButton': 'प्लान हटाएँ',
+  'plans.cancel.open': 'सदस्यता रद्द करें',
+  'plans.cancel.aria': '{org} की ऑनलाइन सदस्यता रद्द करें?',
+  'plans.cancel.body':
+    '{org} के ऑनलाइन भुगतान तुरंत बंद हो जाएँगे। इसे वापस नहीं लिया जा सकता: फिर से ऑनलाइन भुगतान के लिए संगठन को दोबारा सदस्यता लेनी होगी। इसके बाद आप यहाँ प्लान दे सकते हैं।',
+  'plans.cancel.keep': 'रहने दें',
+  'plans.cancel.done': '{org} की ऑनलाइन सदस्यता रद्द हो गई है। अब आप प्लान दे सकते हैं।',
   'plans.assign.intro': 'ऑनलाइन भुगतान के बाहर हुए समझौते के लिए। यह प्लान, उसकी सीमाएँ और सीट संख्या तुरंत तय कर देता है।',
   'plans.title': 'प्लान और कीमत',
   'plans.intro':

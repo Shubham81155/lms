@@ -4,6 +4,10 @@ import type { operatorEn } from './o-operator.en';
 export const operatorHi: Record<keyof typeof operatorEn, string> = {
   // Shared
   'operator.cancel': 'रद्द करें',
+  'operator.team.invited': '{email} को आमंत्रण भेज दिया गया है।',
+  'operator.team.inviteFailed': '{email} को जोड़ दिया गया है, पर आमंत्रण ई-मेल नहीं भेजा जा सका। मेल चालू होने पर इसे दोबारा भेजें।',
+  'operator.team.noMail':
+    '{email} को जोड़ दिया गया है, पर यह सर्वर ई-मेल नहीं भेज सकता, इसलिए उन्हें सूचना नहीं मिली। मेल (SMTP_URL) कॉन्फ़िगर करके आमंत्रण दोबारा भेजें।',
   'operator.status.ACTIVE': 'सक्रिय',
   'operator.status.TRIAL': 'ट्रायल',
   'operator.status.SUSPENDED': 'निलंबित',
@@ -38,6 +42,7 @@ export const operatorHi: Record<keyof typeof operatorEn, string> = {
   'operator.trialDays.label': 'ट्रायल के रूप में शुरू करें (दिन)',
   'operator.trialDays.invalid': 'दिनों की पूर्ण संख्या, 0 से 365 के बीच।',
   'operator.trialDays.zero': '0: संगठन सशुल्क (सक्रिय) के रूप में शुरू होगा।',
+  'operator.trialDays.default': 'खाली छोड़ने पर प्लेटफ़ॉर्म की डिफ़ॉल्ट अवधि लागू होगी।',
   'operator.trialDays.endsOn': 'ट्रायल {date} को समाप्त होगा।',
   'operator.trial.endsOn': 'ट्रायल {date} को समाप्त होगा',
   'operator.trial.endedReadOnly': 'ट्रायल समाप्त · केवल पढ़ने की अनुमति',
@@ -115,6 +120,12 @@ export const operatorHi: Record<keyof typeof operatorEn, string> = {
   'operator.orgs.planAria': '{name} का प्लान',
   'operator.orgs.seatAria': '{name} का सीट कोटा',
   'operator.orgs.set': 'सेट करें',
+  'operator.orgs.noLimitAria': '{name} की सीट सीमा हटाएँ?',
+  'operator.orgs.noLimitBody': 'संख्या न होने पर सीटों की कोई सीमा नहीं रहती: यह संगठन कितने भी लोगों को जोड़ सकेगा।',
+  'operator.orgs.noLimitButton': 'सीमा हटाएँ',
+  'operator.orgs.tierAria': '{name} का प्लान बदलें?',
+  'operator.orgs.tierBody': 'प्लान {from} से बदलकर {to} हो जाएगा। सुविधाएँ तुरंत बदल जाएँगी।',
+  'operator.orgs.tierSave': 'प्लान बदलें',
   'operator.orgs.featureSet': 'इस संगठन के लिए सेट किया गया',
   'operator.orgs.featureDefault': 'प्लान का डिफ़ॉल्ट। बदलने के लिए क्लिक करें।',
   'operator.orgs.featureAria': '{name} के लिए {feature}',
@@ -136,6 +147,9 @@ export const operatorHi: Record<keyof typeof operatorEn, string> = {
     'रेखांकित फ़ीचर उस संगठन के लिए अलग से सेट किए गए हैं (↺ उन्हें प्लान के डिफ़ॉल्ट पर लौटाता है); बाकी उसके प्लान के अनुसार चलते हैं।',
   'operator.orgs.msg.suspended': '"{name}" निलंबित है: जब तक आप फिर से सक्रिय नहीं करते, वहाँ कोई साइन इन नहीं कर सकता।',
   'operator.orgs.msg.active': '"{name}" फिर से सक्रिय है।',
+  'operator.orgs.msg.seats': '“{name}” के पास अब {count} सीटें हैं।',
+  'operator.orgs.msg.seatsUnlimited': '“{name}” की अब कोई सीट सीमा नहीं है।',
+  'operator.orgs.msg.tier': '“{name}” अब {plan} प्लान पर है।',
   'operator.orgs.msg.created': '"{name}" बन गया है। {invite}',
   'operator.orgs.msg.createdPending': '{domain} सत्यापित होने पर ही काम करेगा: उसके TXT रिकॉर्ड के लिए "डोमेन" खोलें।',
 

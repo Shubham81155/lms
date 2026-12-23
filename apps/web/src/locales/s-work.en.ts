@@ -176,6 +176,7 @@ export const workEn = {
   'work.verify.failed': 'The certificate could not be checked right now. Please try again.',
   'work.verify.valid': 'This certificate is valid.',
   'work.verify.expiredMsg': 'This certificate has expired.',
+  'work.verify.revokedMsg': 'This certificate has been revoked: the result it certified no longer stands.',
   'work.verify.issuedTo': 'Issued to',
   'work.verify.course': 'Course',
   'work.verify.institution': 'Institution',

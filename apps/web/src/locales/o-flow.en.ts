@@ -5,6 +5,7 @@ export const flowEn = {
   'flow.reset.requestNew': 'Request a new one',
   'flow.reset.titleInvited': 'Welcome. Choose a password',
   'flow.reset.title': 'Choose a new password',
+  'flow.reset.passkeys': 'For your security, this also removes any passkeys on your account. You can add them again after signing in.',
   'flow.reset.tooShort': 'Password must be at least {min} characters.',
   'flow.reset.mismatch': 'Passwords do not match.',
   'flow.reset.generic': 'Something went wrong. Please try again.',

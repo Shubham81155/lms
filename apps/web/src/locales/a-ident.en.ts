@@ -28,6 +28,7 @@ export const identEn = {
   'ident.sso.clientId': 'Client ID',
   'ident.sso.clientSecret': 'Client secret',
   'ident.sso.secretKeep': 'Leave blank to keep the current secret',
+  'ident.sso.secretAgain': 'Enter the secret for the new issuer',
   'ident.sso.enable': 'Enable single sign-on on the login page',
   'ident.sso.confirmRemove': 'Remove the single sign-on connection? Users will sign in with their passwords.',
 
@@ -151,6 +152,7 @@ export const identEn = {
   'ident.audit.export': 'Export CSV',
   'ident.audit.exporting': 'Exporting…',
   'ident.audit.exportFailed': 'The export failed.',
+  'ident.audit.exportLimit': 'The CSV export holds at most {max} entries and {total} match. Filter by date to export the rest in parts.',
   'ident.audit.action': 'Action',
   'ident.audit.allActions': 'All actions',
   'ident.audit.person': 'Person (e-mail)',

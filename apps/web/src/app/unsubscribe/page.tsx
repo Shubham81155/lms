@@ -1,10 +1,10 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { AuthCard, buttonClass } from '@/components/AuthCard';
+import { useUrlToken } from '@/hooks/useUrlToken';
 import { useT } from '@/lib/i18n';
 
 type State =
@@ -15,11 +15,13 @@ type State =
 
 function Unsubscribe() {
   const t = useT();
-  const token = useSearchParams().get('token') ?? '';
+  // Not forgotten afterwards: this link keeps working, so a reload shows that the summary is off.
+  const { token } = useUrlToken('unsubscribe');
   const [state, setState] = useState<State>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (token === null) return;
     if (!token) {
       setState({ status: 'error', kind: 'incomplete', message: null });
       return;
@@ -38,7 +40,7 @@ function Unsubscribe() {
 
   // Asks first (a mail scanner opening the link must not unsubscribe anyone); the button is the one click.
   const turnOff = async () => {
-    if (state.status !== 'ready') return;
+    if (state.status !== 'ready' || !token) return;
     setBusy(true);
     try {
       await api.post(`/api/v1/notifications/unsubscribe?token=${encodeURIComponent(token)}`, {});
@@ -96,9 +98,5 @@ function Unsubscribe() {
 }
 
 export default function UnsubscribePage() {
-  return (
-    <Suspense fallback={null}>
-      <Unsubscribe />
-    </Suspense>
-  );
+  return <Unsubscribe />;
 }

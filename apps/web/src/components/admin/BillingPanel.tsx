@@ -72,7 +72,7 @@ const STATE_CODES = [
   '38',
 ];
 
-const day = (t: Translator, iso: string) => t.date(iso);
+const day = (t: Translator, iso: string) => t.date(iso, { dateStyle: 'medium', timeZone: undefined });
 const stateName = (t: Translator, code: string) => t.dyn(`billing.state.${code}`, code);
 const limitText = (t: Translator, n: number | null) => (n === null ? t('billing.unlimited') : t.number(n));
 const statusText = (t: Translator, status: string) => t.dyn(`billing.status.${status}`, status.toLowerCase().replace(/_/g, ' '));
@@ -242,6 +242,8 @@ const PlanPicker: React.FC<{ overview: BillingOverview; plans: Plan[]; onNeedPro
   const { busy, error, run } = useAction();
   // Held from the click until the browser has left for Razorpay's page, so a second click cannot start a second subscription.
   const [redirecting, setRedirecting] = useState(false);
+  // Subscribing again while a payment is unconfirmed could charge the customer twice, so it is asked first.
+  const [confirmAgain, setConfirmAgain] = useState(false);
   const [interval, setInterval] = useState<BillingInterval>(overview.interval ?? 'MONTH');
   const [planId, setPlanId] = useState<string>(overview.plan?.id ?? plans[0]?.id ?? '');
   const [seats, setSeats] = useState(String(Math.max(1, overview.seats ?? overview.usage.seats)));
@@ -262,6 +264,7 @@ const PlanPicker: React.FC<{ overview: BillingOverview; plans: Plan[]; onNeedPro
 
   const subscribe = () => {
     if (redirecting) return;
+    setConfirmAgain(false);
     return run(async () => {
       const res = await api.post<{ data: { shortUrl: string } }>('/api/v1/billing/subscribe', { planId, interval, seats: n });
       // Razorpay's hosted payment page. The plan changes only when Razorpay's webhook reaches the server, never on the
@@ -372,7 +375,12 @@ const PlanPicker: React.FC<{ overview: BillingOverview; plans: Plan[]; onNeedPro
                   : ''}
             </div>
           </div>
-          <button type="button" className={primary} disabled={busy || redirecting || !seatsOk || !canBuy} onClick={subscribe}>
+          <button
+            type="button"
+            className={primary}
+            disabled={busy || redirecting || !seatsOk || !canBuy || (overview.pending && confirmAgain)}
+            onClick={() => (overview.pending ? setConfirmAgain(true) : subscribe())}
+          >
             {redirecting ? t('billing.subscribe.opening') : t('billing.subscribe')}
           </button>
           {!overview.profile && overview.configured && !current && (
@@ -382,12 +390,26 @@ const PlanPicker: React.FC<{ overview: BillingOverview; plans: Plan[]; onNeedPro
           )}
         </div>
       )}
+      {overview.pending && confirmAgain && !current && (
+        <div role="alert" className="space-y-2 rounded-2xl border border-danger/40 bg-danger/5 p-4 text-xs text-ink">
+          <p>{t('billing.subscribe.againAsk')}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={`${ghost} text-danger`} disabled={busy || !seatsOk || !canBuy} onClick={subscribe}>
+              {t('billing.subscribe.againConfirm')}
+            </button>
+            <button type="button" className={ghost} disabled={busy} onClick={() => setConfirmAgain(false)}>
+              {t('billing.subscribe.againWait')}
+            </button>
+          </div>
+        </div>
+      )}
       {error && <Banner kind="error">{error}</Banner>}
     </div>
   );
 };
 
-export const BillingPanel: React.FC = () => {
+/** `onChanged` runs after the subscription changed, so the page's billing notice can follow. */
+export const BillingPanel: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
   const t = useT();
   const overview = useApiData<{ data: BillingOverview }>('/api/v1/billing');
   const plans = useApiData<{ data: Plan[] }>('/api/v1/billing/plans');
@@ -411,6 +433,7 @@ export const BillingPanel: React.FC = () => {
       await api.post(path);
       setConfirmCancel(false);
       await overview.reload();
+      onChanged?.();
     });
   const pdf = async (inv: Invoice) => {
     if (downloading) return;
@@ -484,7 +507,8 @@ export const BillingPanel: React.FC = () => {
               </p>
             )}
             {b.status === 'NONE' && b.configured && !b.pending && <p className="text-ink-muted">{t('billing.choosePlanBelow')}</p>}
-            {live && (
+            {live && b.assignedByOperator && <p className="text-ink-muted">{t('billing.assignedByOperator')}</p>}
+            {live && !b.assignedByOperator && (
               <div className="flex flex-wrap gap-2 pt-1">
                 {b.cancelAtPeriodEnd ? (
                   <button type="button" className={ghost} disabled={busy || locked} onClick={() => post('/api/v1/billing/resume')}>
@@ -611,7 +635,7 @@ export const BillingPanel: React.FC = () => {
                     <td className={`${st.block} px-3 py-1.5 md:py-2.5 font-mono font-semibold md:font-normal text-ink`}>{inv.number}</td>
                     <td className={`${st.cell} px-3 py-1 md:py-2.5 text-ink-muted`}>
                       <CellLabel>{t('billing.invoices.col.date')}</CellLabel>
-                      {t.date(inv.issuedAt, { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {t.date(inv.issuedAt, { day: 'numeric', month: 'short', year: 'numeric', timeZone: undefined })}
                     </td>
                     <td className={`${st.cell} px-3 py-1 md:py-2.5 text-right text-ink-muted`}>
                       <CellLabel>{t('billing.invoices.col.gst')}</CellLabel>

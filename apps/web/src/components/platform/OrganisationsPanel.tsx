@@ -9,7 +9,8 @@ import { Banner } from '@/components/admin/IdentityPanels';
 import { CellLabel, stackTable as st } from '@/components/admin/stackTable';
 import { FEATURE_LABELS } from '@/components/admin/PlatformPanels';
 import { CustomDomainEditor } from '@/components/admin/CustomDomainPanel';
-import { TrialControls, TrialDaysField, parseTrialDays } from '@/components/platform/TrialControls';
+import { TrialControls, TrialDaysField, trialDaysInput } from '@/components/platform/TrialControls';
+import { REASON_TEXT } from '@/components/register/shared';
 import { OffboardingPanel } from '@/components/admin/OffboardingPanel';
 import { DeletedOrganisations, DeletionBadge, useOffboardingOverview } from '@/components/platform/OffboardingControls';
 import { TIERS, invitationText, isValidSlug, suggestSlug, tierName, type InvitationResult, type Org, type Tier } from '@/lib/platform';
@@ -43,7 +44,10 @@ export const OrganisationsPanel: React.FC<{
   const t = useT();
   const list = useApiData<{ data: Org[] }>('/api/v1/operator/tenants');
   const { busy, error, run, clearError } = useAction();
+  // What has been typed or picked but not saved, by organisation; without an entry the current value shows.
   const [quota, setQuota] = useState<Record<string, string>>({});
+  const [tierDraft, setTierDraft] = useState<{ id: string; tier: Tier } | null>(null);
+  const [removingLimit, setRemovingLimit] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ id: string; to: 'ACTIVE' | 'SUSPENDED' } | null>(null);
   const [creating, setCreating] = useState(false);
   const [domainFor, setDomainFor] = useState<string | null>(null);
@@ -67,15 +71,32 @@ export const OrganisationsPanel: React.FC<{
   const orgs = list.data?.data ?? [];
   const deletions = new Map((offboarding.data?.data.scheduled ?? []).map((d) => [d.tenantId, d]));
 
-  const patch = (id: string, body: Record<string, unknown>) =>
+  const patch = (id: string, body: Record<string, unknown>, message?: string) =>
     run(async () => {
       setDone(null);
       try {
         await api.patch(`/api/v1/operator/tenants/${id}`, body);
+        if (message) setDone(message);
+        return true;
       } finally {
         await reload();
       }
     });
+  const saveSeats = async (o: Org, seatQuota: number | null) => {
+    const saved = await patch(
+      o.id,
+      { seatQuota },
+      seatQuota === null
+        ? t('operator.orgs.msg.seatsUnlimited', { name: o.name })
+        : t('operator.orgs.msg.seats', { name: o.name, count: t.number(seatQuota) })
+    );
+    setRemovingLimit(null);
+    if (saved) setQuota(({ [o.id]: _saved, ...rest }) => rest);
+  };
+  const saveTier = async (o: Org, tier: Tier) => {
+    await patch(o.id, { tier }, t('operator.orgs.msg.tier', { name: o.name, plan: tierName(t, tier) }));
+    setTierDraft(null);
+  };
   const setStatus = (o: Org, status: 'ACTIVE' | 'SUSPENDED') =>
     run(async () => {
       setDone(null);
@@ -158,6 +179,11 @@ export const OrganisationsPanel: React.FC<{
               {orgs.map((o) => {
                 const own = o.id === ownTenantId;
                 const focused = o.id === focusId;
+                const newTier = tierDraft?.id === o.id && tierDraft.tier !== o.tier ? tierDraft.tier : null;
+                const currentSeats = o.seatQuota === null ? '' : String(o.seatQuota);
+                const seatsText = (quota[o.id] ?? currentSeats).trim();
+                const seatsChanged = seatsText !== currentSeats;
+                const seatsValid = seatsText === '' || (Number.isInteger(Number(seatsText)) && Number(seatsText) >= 1);
                 return (
                   <React.Fragment key={o.id}>
                     <tr ref={focused ? focusRef : undefined} className={`${st.tr} align-top ${focused ? 'bg-brand/10' : ''}`}>
@@ -200,13 +226,16 @@ export const OrganisationsPanel: React.FC<{
                           )}
                         </div>
                       </td>
-                      <td className={`${st.cell} items-center px-3 py-1 md:py-3`}>
+                      <td className={`${st.cell} flex-wrap items-center px-3 py-1 md:py-3`}>
                         <CellLabel>{t('operator.orgs.col.plan')}</CellLabel>
                         <select
                           aria-label={t('operator.orgs.planAria', { name: o.name })}
-                          value={o.tier}
+                          value={newTier ?? o.tier}
                           disabled={busy}
-                          onChange={(e) => patch(o.id, { tier: e.target.value })}
+                          onChange={(e) => {
+                            clearError();
+                            setTierDraft({ id: o.id, tier: e.target.value as Tier });
+                          }}
                           className={field}
                         >
                           {TIERS.map((tier) => (
@@ -215,15 +244,28 @@ export const OrganisationsPanel: React.FC<{
                             </option>
                           ))}
                         </select>
+                        {newTier && (
+                          <ConfirmBox
+                            label={t('operator.orgs.tierAria', { name: o.name })}
+                            body={t('operator.orgs.tierBody', { from: tierName(t, o.tier), to: tierName(t, newTier) })}
+                            action={t('operator.orgs.tierSave')}
+                            busy={busy}
+                            onCancel={() => setTierDraft(null)}
+                            onConfirm={() => saveTier(o, newTier)}
+                          />
+                        )}
                       </td>
-                      <td className={`${st.cell} items-center px-3 py-1 md:py-3`}>
+                      <td className={`${st.cell} flex-wrap items-center px-3 py-1 md:py-3`}>
                         <CellLabel>{t('operator.orgs.col.seats')}</CellLabel>
                         <form
                           className="flex items-center gap-1.5"
                           onSubmit={(e) => {
                             e.preventDefault();
-                            const v = (quota[o.id] ?? '').trim();
-                            patch(o.id, { seatQuota: v === '' ? null : Number(v) });
+                            if (busy || !seatsChanged || !seatsValid) return;
+                            clearError();
+                            // An empty box means "no limit", which must be meant.
+                            if (seatsText === '') setRemovingLimit(o.id);
+                            else saveSeats(o, Number(seatsText));
                           }}
                         >
                           <span className="whitespace-nowrap text-ink">{t.number(o.seatsUsed)} /</span>
@@ -231,15 +273,35 @@ export const OrganisationsPanel: React.FC<{
                             type="number"
                             min={1}
                             aria-label={t('operator.orgs.seatAria', { name: o.name })}
-                            placeholder={o.seatQuota ? String(o.seatQuota) : '∞'}
-                            value={quota[o.id] ?? ''}
-                            onChange={(e) => setQuota((q) => ({ ...q, [o.id]: e.target.value }))}
+                            placeholder="∞"
+                            value={quota[o.id] ?? currentSeats}
+                            onChange={(e) => {
+                              setRemovingLimit(null);
+                              setQuota((q) => ({ ...q, [o.id]: e.target.value }));
+                            }}
                             className={`${field} w-20`}
                           />
-                          <button disabled={busy} className="text-[11px] font-semibold text-brand-fg disabled:opacity-50">
+                          <button
+                            disabled={busy || !seatsChanged || !seatsValid}
+                            className="text-[11px] font-semibold text-brand-fg disabled:opacity-50"
+                          >
                             {t('operator.orgs.set')}
                           </button>
                         </form>
+                        {removingLimit === o.id && (
+                          <ConfirmBox
+                            danger
+                            label={t('operator.orgs.noLimitAria', { name: o.name })}
+                            body={t('operator.orgs.noLimitBody')}
+                            action={t('operator.orgs.noLimitButton')}
+                            busy={busy}
+                            onCancel={() => {
+                              setRemovingLimit(null);
+                              setQuota(({ [o.id]: _typed, ...rest }) => rest);
+                            }}
+                            onConfirm={() => saveSeats(o, null)}
+                          />
+                        )}
                       </td>
                       <td className={`${st.block} px-3 py-1.5 md:py-3`}>
                         <div className="mb-1.5 md:hidden">
@@ -408,6 +470,43 @@ export const OrganisationsPanel: React.FC<{
   );
 };
 
+/** Asks, in the page, before a change that takes effect for a customer at once. */
+const ConfirmBox: React.FC<{
+  label: string;
+  body: string;
+  action: string;
+  busy: boolean;
+  danger?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}> = ({ label, body, action, busy, danger, onCancel, onConfirm }) => {
+  const t = useT();
+  return (
+    <div
+      role="alertdialog"
+      aria-label={label}
+      className={`mt-2 w-56 max-w-full rounded-xl border p-3 text-left ${danger ? 'border-danger/40 bg-danger/5' : 'border-brand/40 bg-brand/5'}`}
+    >
+      <p className="text-[11px] text-ink">{body}</p>
+      <div className="mt-2 flex justify-end gap-2">
+        <button type="button" className={ghost} disabled={busy} onClick={onCancel}>
+          {t('operator.cancel')}
+        </button>
+        <button
+          type="button"
+          className={
+            danger ? 'px-3 py-1.5 bg-danger hover:opacity-90 text-on-danger rounded-lg text-[11px] font-bold disabled:opacity-50' : primary
+          }
+          disabled={busy}
+          onClick={onConfirm}
+        >
+          {action}
+        </button>
+      </div>
+    </div>
+  );
+};
+
 /** Creates an organisation directly (no request), with its first administrator, who gets an activation e-mail. */
 const NewOrganisationForm: React.FC<{ onCancel: () => void; onCreated: (text: string) => void }> = ({ onCancel, onCreated }) => {
   const t = useT();
@@ -421,8 +520,8 @@ const NewOrganisationForm: React.FC<{ onCancel: () => void; onCreated: (text: st
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const [email, setEmail] = useState('');
-  const [trialDays, setTrialDays] = useState('0');
-  const [availability, setAvailability] = useState<{ slug: string; available: boolean; reason?: string } | null>(null);
+  const [trialDays, setTrialDays] = useState('');
+  const [availability, setAvailability] = useState<{ slug: string; available: boolean; reason?: keyof typeof REASON_TEXT } | null>(null);
 
   const effectiveSlug = slugTouched ? slug : suggestSlug(name);
   const slugOk = isValidSlug(effectiveSlug);
@@ -436,7 +535,7 @@ const NewOrganisationForm: React.FC<{ onCancel: () => void; onCreated: (text: st
     let cancelled = false;
     const timer = setTimeout(() => {
       api
-        .get<{ data: { slug: string; available: boolean; reason?: string } }>('/api/v1/organizations/availability', {
+        .get<{ data: { slug: string; available: boolean; reason?: keyof typeof REASON_TEXT } }>('/api/v1/organizations/availability', {
           params: { slug: effectiveSlug },
         })
         .then((r) => !cancelled && setAvailability(r.data))
@@ -451,7 +550,7 @@ const NewOrganisationForm: React.FC<{ onCancel: () => void; onCreated: (text: st
   const seatsValue = seats.trim() === '' ? null : Number(seats);
   const seatsOk = seatsValue === null || (Number.isInteger(seatsValue) && seatsValue >= 1);
   const taken = availability?.slug === effectiveSlug && !availability.available;
-  const trialDaysValue = parseTrialDays(trialDays);
+  const trialDaysValue = trialDaysInput(trialDays);
   const ready =
     name.trim().length >= 2 &&
     slugOk &&
@@ -474,7 +573,7 @@ const NewOrganisationForm: React.FC<{ onCancel: () => void; onCreated: (text: st
         adminFirstName: first.trim(),
         adminLastName: last.trim(),
         adminEmail: email.trim(),
-        trialDays: trialDaysValue ?? 0,
+        ...(typeof trialDaysValue === 'number' ? { trialDays: trialDaysValue } : {}),
       });
       const pending = res.data.organization.pendingCustomDomain;
       onCreated(
@@ -538,7 +637,7 @@ const NewOrganisationForm: React.FC<{ onCancel: () => void; onCreated: (text: st
               : !slugOk
                 ? t('operator.new.slugInvalid')
                 : taken
-                  ? availability?.reason || t('operator.new.slugTaken')
+                  ? t((availability?.reason && REASON_TEXT[availability.reason]) || 'operator.new.slugTaken')
                   : availability?.slug === effectiveSlug
                     ? t('operator.new.slugAvailable')
                     : t('operator.new.slugChecking')}

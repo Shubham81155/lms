@@ -118,7 +118,8 @@ export const RetentionPanel: React.FC = () => {
       {(error || save.error || runAction.error) && <Banner kind="error">{error || save.error || runAction.error}</Banner>}
       {saved && !save.error && !dirty && <Banner kind="ok">{t('comply.ret.saved')}</Banner>}
 
-      <div className="bg-canvas border border-line rounded-2xl p-4 space-y-3">
+      {/* Editing the policy withdraws the question below: a run uses the saved policy, not what is on screen. */}
+      <div className="bg-canvas border border-line rounded-2xl p-4 space-y-3" onChange={() => setConfirmRun(false)}>
         <label className="flex items-center justify-between text-xs text-ink">
           <span>{t('comply.ret.enable')}</span>
           <input type="checkbox" role="switch" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
@@ -171,11 +172,12 @@ export const RetentionPanel: React.FC = () => {
               {t('comply.ret.runNow')}
             </button>
           )}
-          {confirmRun && (
+          {canRunForReal && confirmRun && (
             <span className="flex items-center gap-2 text-[11px] text-danger">
               {t('comply.ret.confirmText')}
               <button
-                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-on-brand rounded-lg font-bold"
+                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-on-brand rounded-lg font-bold disabled:opacity-50"
+                disabled={runAction.busy}
                 onClick={() => runNow(false)}
               >
                 {t('comply.ret.removeNow')}

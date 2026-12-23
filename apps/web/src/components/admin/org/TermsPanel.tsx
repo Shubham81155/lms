@@ -19,6 +19,8 @@ export const TermsPanel: React.FC = () => {
   const [ends, setEnds] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string; starts: string; ends: string } | null>(null);
 
+  const [deleting, setDeleting] = useState<string | null>(null);
+
   const act = (fn: () => Promise<unknown>) =>
     run(async () => {
       await fn();
@@ -170,11 +172,33 @@ export const TermsPanel: React.FC = () => {
                   disabled={busy || term.courseCount > 0}
                   title={term.courseCount > 0 ? t('orgadm.terms.deleteTitle') : undefined}
                   aria-label={t('orgadm.terms.deleteAria', { name: term.name })}
-                  onClick={() => act(() => api.delete(`/api/v1/terms/${term.id}`))}
+                  onClick={() => setDeleting(term.id)}
                 >
                   <Trash2 className="h-3 w-3" aria-hidden="true" />
                 </Button>
               </div>
+              {deleting === term.id && (
+                <div className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5">
+                  <span className="text-ink">{t('orgadm.terms.deleteAsk', { name: term.name })}</span>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      act(async () => {
+                        await api.delete(`/api/v1/terms/${term.id}`);
+                        setDeleting(null);
+                      })
+                    }
+                  >
+                    {t('orgadm.terms.deleteConfirm')}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setDeleting(null)}>
+                    {t('orgadm.cancel')}
+                  </Button>
+                </div>
+              )}
             </li>
           )
         )}

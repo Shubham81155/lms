@@ -31,7 +31,8 @@ export async function middleware(req: NextRequest) {
 
   if (!viewer) {
     const login = new URL('/login', req.url);
-    login.searchParams.set('next', pathname);
+    // With the query, so a link such as /teacher?open=... still opens its target after signing in.
+    login.searchParams.set('next', pathname + req.nextUrl.search);
     return NextResponse.redirect(login);
   }
 

@@ -67,6 +67,11 @@ export const BulkImport: React.FC<{ onDone: (text: string) => void; onCancel: ()
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
+    // Whatever was loaded before is out of the way, even when this file turns out to be unusable.
+    setCsv(null);
+    setPreview(null);
+    setFileName('');
+    setError(null);
     if (file.size > 2_000_000) return setError(t('people.bulk.tooBig'));
     const text = await file.text();
     setFileName(file.name);
@@ -94,7 +99,18 @@ export const BulkImport: React.FC<{ onDone: (text: string) => void; onCancel: ()
       <label className="flex items-center gap-2 w-fit cursor-pointer rounded-xl border border-dashed border-line px-4 py-3 text-xs text-ink hover:border-brand/50">
         <Upload className="h-4 w-4 text-brand-fg" />
         <span>{fileName || t('people.bulk.choose')}</span>
-        <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          className="sr-only"
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            // Emptied so that choosing the same file again, after correcting it, is a change too.
+            e.target.value = '';
+            pick(file);
+          }}
+        />
       </label>
 
       {error && <Banner kind="error">{error}</Banner>}

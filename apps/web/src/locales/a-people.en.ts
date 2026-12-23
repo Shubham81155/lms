@@ -91,6 +91,7 @@ export const peopleEn = {
   'people.minor.not': 'Not marked as under 18.',
   'people.minor.mark': 'Mark as under 18',
   'people.minor.clear': 'Clear under-18 mark',
+  'people.minor.clearAsk': 'Clear the under-18 mark of {name}? The guardian’s address and consent are deleted and cannot be restored.',
   'people.minor.guardianEmail': "Guardian's e-mail",
   'people.minor.sending': 'Sending…',
   'people.minor.ask': 'Ask guardian',

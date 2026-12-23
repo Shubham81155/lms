@@ -51,6 +51,10 @@ export const billingHi: Record<keyof typeof billingEn, string> = {
   'billing.subscribe': 'सदस्यता लें',
   'billing.subscribe.opening': 'भुगतान पृष्ठ खुल रहा है…',
   'billing.subscribe.profileFirst': 'पहले अपने बिलिंग विवरण जोड़ें',
+  'billing.subscribe.againAsk':
+    'एक पिछले भुगतान की पुष्टि अभी बाकी है। अगर आप भुगतान कर चुके हैं, तो प्रतीक्षा करें: दोबारा सदस्यता लेने पर आपसे दो बार शुल्क लिया जा सकता है।',
+  'billing.subscribe.againConfirm': 'मैंने भुगतान नहीं किया है, फिर से सदस्यता लें',
+  'billing.subscribe.againWait': 'प्रतीक्षा करें',
   'billing.subscribe.pageError': 'भुगतान पृष्ठ नहीं खुल सका। कृपया फिर कोशिश करें या हमसे संपर्क करें।',
   'billing.title': 'बिलिंग',
   'billing.intro': 'आपका प्लान, आप उसका कितना उपयोग करते हैं, आपके इनवॉइस और वे GST विवरण जिनके साथ वे जारी होते हैं।',
@@ -83,6 +87,7 @@ export const billingHi: Record<keyof typeof billingEn, string> = {
     'एक भुगतान Razorpay की पुष्टि की प्रतीक्षा में है। यदि आपने भुगतान कर दिया है, तो पुष्टि आते ही यह पृष्ठ अपडेट हो जाएगा; यदि आप बिना भुगतान किए चले गए थे, तो नीचे फिर से प्लान चुन सकते हैं।',
   'billing.pendingSince':
     '{date} को शुरू हुआ एक भुगतान Razorpay की पुष्टि की प्रतीक्षा में है। यदि आपने भुगतान कर दिया है, तो पुष्टि आते ही यह पृष्ठ अपडेट हो जाएगा; यदि आप बिना भुगतान किए चले गए थे, तो नीचे फिर से प्लान चुन सकते हैं।',
+  'billing.assignedByOperator': 'यह प्लान प्लेटफ़ॉर्म ऑपरेटर ने दिया है। इसे बदलने या समाप्त करने के लिए उनसे संपर्क करें।',
   'billing.choosePlanBelow': 'सदस्यता लेने के लिए नीचे प्लान चुनें।',
   'billing.resume': 'मेरी सदस्यता बनाए रखें',
   'billing.cancel.confirm': 'अवधि के अंत में रद्द करें',

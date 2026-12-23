@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { AuthCard, buttonClass, errorClass, hintClass, inputClass, labelClass } from '@/components/AuthCard';
+import { useUrlToken } from '@/hooks/useUrlToken';
 import { orgLoginUrl } from '@/lib/org-address';
 import { useT } from '@/lib/i18n';
 
@@ -13,7 +14,7 @@ const MIN_LENGTH = 10;
 function ResetForm() {
   const t = useT();
   const params = useSearchParams();
-  const token = params.get('token') ?? '';
+  const { token, forget } = useUrlToken('reset-password');
   const invited = params.get('invite') === '1';
   const router = useRouter();
   // The API names the account's organisation and its web address, so sign-in afterwards happens there.
@@ -42,6 +43,7 @@ function ResetForm() {
         { token, password }
       );
       if (r?.organization) setOrg({ name: r.organization.name, loginUrl: orgLoginUrl(r.organization.url) });
+      forget();
       setDone(true);
     } catch (err) {
       setError(err instanceof ApiError ? { text: err.message } : 'generic');
@@ -59,6 +61,7 @@ function ResetForm() {
     return () => clearTimeout(timer);
   }, [done, loginHref, router]);
 
+  if (token === null) return null;
   if (!token) {
     return (
       <AuthCard title={t('flow.reset.invalidTitle')}>
@@ -130,6 +133,7 @@ function ResetForm() {
               className={inputClass}
             />
           </div>
+          {!invited && <p className={hintClass}>{t('flow.reset.passkeys')}</p>}
           <button type="submit" disabled={busy} aria-busy={busy} className={buttonClass}>
             {busy ? t('flow.reset.saving') : invited ? t('flow.reset.activate') : t('flow.reset.update')}
           </button>

@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAction, useApiData } from '@/hooks/useApiData';
 import { useAuth } from '@/context/AuthContext';
 import { useT } from '@/lib/i18n';
+import { useClampPage } from './useClampPage';
 import { Banner } from '@/components/admin/IdentityPanels';
 import {
   DUE_SOON_DAYS,
@@ -75,6 +76,8 @@ const RequestRow: React.FC<{ r: QueueRequest; onChanged: () => Promise<unknown> 
   const [attach, setAttach] = useState(true);
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState(r.notes ?? '');
+  // The row stays mounted across reloads so a typed answer survives; the notes follow what is saved.
+  useEffect(() => setNotes(r.notes ?? ''), [r.notes]);
   const own = r.requesterId === me?.id;
   const mineToHandle = r.assignedToId === me?.id;
   const label = kindLabel(r.kind);
@@ -86,8 +89,14 @@ const RequestRow: React.FC<{ r: QueueRequest; onChanged: () => Promise<unknown> 
       await onChanged();
     });
 
-  const take = () => call(() => api.patch(`/api/v1/privacy/requests/${r.id}`, { assignedToId: me?.id }));
-  const release = () => call(() => api.patch(`/api/v1/privacy/requests/${r.id}`, { assignedToId: null }));
+  // Taking or releasing a request leaves an answer being written open.
+  const assign = (assignedToId: string | null | undefined) =>
+    run(async () => {
+      await api.patch(`/api/v1/privacy/requests/${r.id}`, { assignedToId });
+      await onChanged();
+    });
+  const take = () => assign(me?.id);
+  const release = () => assign(null);
   const saveNotes = () => call(() => api.patch(`/api/v1/privacy/requests/${r.id}`, { notes: notes.trim() || null }));
   const fulfil = () =>
     call(() =>
@@ -157,7 +166,7 @@ const RequestRow: React.FC<{ r: QueueRequest; onChanged: () => Promise<unknown> 
         </div>
       )}
 
-      {mode === 'fulfil' && (
+      {isOpen(r) && mode === 'fulfil' && (
         <div className="p-3 rounded-xl border border-line bg-surface space-y-2">
           <p className={`text-[11px] ${r.kind === 'ERASURE' ? 'text-danger' : 'text-ink-muted'}`}>
             {FULFIL_NOTE_KINDS.includes(r.kind) ? t.dyn(`comply.dr.fulfilNote.${r.kind}`, '') : t('comply.dr.fulfilNote.default')}
@@ -178,7 +187,7 @@ const RequestRow: React.FC<{ r: QueueRequest; onChanged: () => Promise<unknown> 
           </button>
         </div>
       )}
-      {mode === 'reject' && (
+      {isOpen(r) && mode === 'reject' && (
         <div className="p-3 rounded-xl border border-line bg-surface space-y-2">
           <label className="block space-y-1">
             <span className="text-[11px] text-ink-muted">{t('comply.dr.reason')}</span>
@@ -227,6 +236,7 @@ export const DataRequestsPanel: React.FC = () => {
     limit: 10,
   });
   const p = list.data;
+  useClampPage(page, p?.pagination.totalPages, setPage);
 
   const refilter =
     <T,>(set: (v: T) => void) =>
@@ -290,7 +300,7 @@ export const DataRequestsPanel: React.FC = () => {
       {p && p.data.length > 0 && (
         <ul className="divide-y divide-line border border-line rounded-2xl overflow-hidden" aria-label={t('comply.dr.listLabel')}>
           {p.data.map((r) => (
-            <RequestRow key={`${r.id}-${r.status}-${r.assignedToId}-${r.notes}`} r={r} onChanged={list.reload} />
+            <RequestRow key={r.id} r={r} onChanged={list.reload} />
           ))}
         </ul>
       )}

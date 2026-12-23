@@ -29,6 +29,8 @@ const field =
   'w-full sm:w-auto bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-brand';
 const EMPTY: Filters = { action: '', actor: '', startDate: '', endDate: '' };
 const PAGE = 50;
+/** The API's CSV export stops at this many rows, newest first. */
+const EXPORT_MAX = 50_000;
 
 /** The dates are whole days in the viewer's time zone; the API takes instants. */
 const params = (f: Filters) => ({
@@ -97,6 +99,12 @@ export const AuditLogPanel: React.FC = () => {
           {exporting ? t('ident.audit.exporting') : t('ident.audit.export')}
         </button>
       </div>
+
+      {total > EXPORT_MAX && (
+        <p role="status" className="text-xs text-accent">
+          {t('ident.audit.exportLimit', { max: t.number(EXPORT_MAX), total: t.number(total) })}
+        </p>
+      )}
 
       <form role="search" onSubmit={apply} className="flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 basis-36 space-y-1 text-[11px] text-ink-muted sm:flex-none sm:basis-auto">

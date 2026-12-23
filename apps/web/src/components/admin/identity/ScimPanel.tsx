@@ -79,7 +79,7 @@ export const ScimPanel: React.FC<{ available: boolean }> = ({ available }) => {
       </form>
 
       <ul className="space-y-2">
-        {(data?.data ?? []).length === 0 && <li className="text-xs text-ink-subtle">{t('ident.scim.none')}</li>}
+        {data?.data.length === 0 && <li className="text-xs text-ink-subtle">{t('ident.scim.none')}</li>}
         {(data?.data ?? []).map((tok) => (
           <li key={tok.id} className={cardClasses({ padding: 'sm', className: 'rounded-xl flex items-center justify-between text-xs' })}>
             <div>

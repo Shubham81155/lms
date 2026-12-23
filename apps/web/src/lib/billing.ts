@@ -42,6 +42,8 @@ export interface BillingOverview {
   seats: number | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  /** The platform operator gave the plan by hand: there is no Razorpay subscription to cancel or resume. */
+  assignedByOperator?: boolean;
   usage: BillingUsage;
   profile: BillingProfile | null;
   razorpayKeyId: string | null;

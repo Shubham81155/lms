@@ -24,7 +24,7 @@ interface OperatorUser {
 export const OperatorsPanel: React.FC = () => {
   const t = useT();
   const { user } = useAuth();
-  const list = useApiData<{ data: OperatorUser[] }>('/api/v1/users', { role: 'SUPER_ADMIN' });
+  const list = useApiData<{ data: OperatorUser[] }>('/api/v1/users', { role: 'SUPER_ADMIN' }, { allPages: true });
   const [inviting, setInviting] = useState(false);
   const [email, setEmail] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -33,19 +33,36 @@ export const OperatorsPanel: React.FC = () => {
 
   const { busy, error, run, clearError } = useAction();
 
+  const tellInvitation = (address: string, r: { invitationSent: boolean; emailConfigured: boolean }) =>
+    setNotice(
+      r.invitationSent
+        ? { kind: 'ok', text: t('operator.team.invited', { email: address }) }
+        : { kind: 'error', text: t(r.emailConfigured ? 'operator.team.inviteFailed' : 'operator.team.noMail', { email: address }) }
+    );
+
+  const resend = (op: OperatorUser) => {
+    clearError();
+    setNotice(null);
+    return run(async () => {
+      const r = await api.post<{ data: { invitationSent: boolean; emailConfigured: boolean } }>(`/api/v1/users/${op.id}/invite`, {});
+      tellInvitation(op.email, r.data);
+    });
+  };
+
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
     setNotice(null);
 
     await run(async () => {
-      await api.post('/api/v1/users/invite', {
-        email: email.trim().toLowerCase(),
+      const address = email.trim().toLowerCase();
+      const res = await api.post<{ invitationSent: boolean; emailConfigured: boolean }>('/api/v1/users', {
+        email: address,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         role: 'SUPER_ADMIN',
       });
-      setNotice({ kind: 'ok', text: `Invitation sent to ${email.trim()}` });
+      tellInvitation(address, res);
       setEmail('');
       setFirstName('');
       setLastName('');
@@ -83,7 +100,7 @@ export const OperatorsPanel: React.FC = () => {
       </div>
 
       {notice && <Banner kind={notice.kind}>{notice.text}</Banner>}
-      {error && <Banner kind="error">{error}</Banner>}
+      {(error || list.error) && <Banner kind="error">{error || list.error}</Banner>}
 
       {inviting && (
         <form onSubmit={handleInvite} className="rounded-2xl border border-line bg-surface p-6 space-y-4 shadow-lg">
@@ -161,12 +178,12 @@ export const OperatorsPanel: React.FC = () => {
       <div className="rounded-3xl border border-line bg-surface overflow-hidden shadow-xl">
         <div className="border-b border-line bg-canvas/60 px-6 py-3 flex items-center justify-between text-xs text-ink-muted">
           <span className="font-semibold">Active team members</span>
-          <span>{operators.length} operators</span>
+          {list.data && <span>{operators.length} operators</span>}
         </div>
 
         {list.isLoading && !list.data && <div className="p-8 text-center text-xs text-ink-subtle">Loading operator team…</div>}
 
-        {!list.isLoading && operators.length === 0 && <div className="p-8 text-center text-xs text-ink-muted">No operators found.</div>}
+        {list.data && operators.length === 0 && <div className="p-8 text-center text-xs text-ink-muted">No operators found.</div>}
 
         <ul className="divide-y divide-line">
           {operators.map((op) => (
@@ -205,6 +222,18 @@ export const OperatorsPanel: React.FC = () => {
                   <span className={`inline-block h-2 w-2 rounded-full ${op.status === 'ACTIVE' ? 'bg-success' : 'bg-accent'}`} />
                   <span className="font-medium text-ink capitalize">{op.status.toLowerCase()}</span>
                 </div>
+
+                {op.status === 'INVITED' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => resend(op)}
+                    aria-label={t('people.row.resendAria', { name: `${op.firstName} ${op.lastName}` })}
+                    className="rounded-lg border border-line px-3 py-1.5 text-[11px] font-semibold text-ink hover:bg-raised disabled:opacity-50"
+                  >
+                    {t('people.row.resend')}
+                  </button>
+                )}
 
                 {op.lastLoginAt && (
                   <div className="text-[11px] text-ink-subtle flex items-center gap-1">

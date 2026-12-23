@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction, useApiData } from '@/hooks/useApiData';
@@ -119,6 +119,12 @@ const BreachRow: React.FC<{ b: Breach; onChanged: () => Promise<unknown> }> = ({
   const [advice, setAdvice] = useState('');
   const [contact, setContact] = useState('');
   const [sentNote, setSentNote] = useState<{ sent: number; failed: number } | null>(null);
+  // The row stays mounted across reloads (so the outcome of a notice and unsaved text survive): each field follows
+  // the register only when its own saved value changed.
+  useEffect(() => setContainment(b.containment ?? ''), [b.containment]);
+  useEffect(() => setBoard(toLocalInput(b.boardNotifiedAt)), [b.boardNotifiedAt]);
+  useEffect(() => setPeople(toLocalInput(b.peopleNotifiedAt)), [b.peopleNotifiedAt]);
+  useEffect(() => setReason(b.noNotificationReason ?? ''), [b.noNotificationReason]);
   const closed = b.status === 'CLOSED';
   const next = NEXT[b.status];
 
@@ -281,7 +287,7 @@ const BreachRow: React.FC<{ b: Breach; onChanged: () => Promise<unknown> }> = ({
                   {busy ? t('ident.working') : t('ident.breach.reviewSend')}
                 </button>
                 {sentNote && (
-                  <Banner kind="ok">
+                  <Banner kind={sentNote.failed ? 'error' : 'ok'}>
                     {sentNote.failed
                       ? t.plural('ident.breach.sentSome', sentNote.failed, { sent: t.number(sentNote.sent) })
                       : t.plural('ident.breach.sent', sentNote.sent)}
@@ -477,11 +483,7 @@ export const BreachRegisterPanel: React.FC = () => {
       {p && p.data.length > 0 && (
         <ul className="divide-y divide-line border border-line rounded-2xl overflow-hidden" aria-label={t('ident.breach.listLabel')}>
           {p.data.map((b) => (
-            <BreachRow
-              key={`${b.id}-${b.status}-${b.boardNotifiedAt}-${b.peopleNotifiedAt}-${b.containment}`}
-              b={b}
-              onChanged={list.reload}
-            />
+            <BreachRow key={b.id} b={b} onChanged={list.reload} />
           ))}
         </ul>
       )}

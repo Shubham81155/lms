@@ -1,29 +1,33 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { AuthCard } from '@/components/AuthCard';
+import { useUrlToken } from '@/hooks/useUrlToken';
 import { useT } from '@/lib/i18n';
 
 function VerifyEmail() {
   const t = useT();
-  const token = useSearchParams().get('token') ?? '';
+  const { token, forget } = useUrlToken('verify-email');
   const [state, setState] = useState<{ status: 'working' | 'ok' | 'error'; message?: string; kind?: 'incomplete' | 'failed' }>({
     status: 'working',
   });
 
   useEffect(() => {
+    if (token === null) return;
     if (!token) {
       setState({ status: 'error', kind: 'incomplete' });
       return;
     }
     api
       .post('/api/v1/auth/verify-email', { token })
-      .then(() => setState({ status: 'ok' }))
+      .then(() => {
+        forget();
+        setState({ status: 'ok' });
+      })
       .catch((err) => setState(err instanceof ApiError ? { status: 'error', message: err.message } : { status: 'error', kind: 'failed' }));
-  }, [token]);
+  }, [token, forget]);
 
   return (
     <AuthCard title={t('flow.verify.title')}>
@@ -42,9 +46,5 @@ function VerifyEmail() {
 }
 
 export default function VerifyEmailPage() {
-  return (
-    <Suspense fallback={null}>
-      <VerifyEmail />
-    </Suspense>
-  );
+  return <VerifyEmail />;
 }

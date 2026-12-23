@@ -28,7 +28,7 @@ export const SubmittedView: React.FC<{
             confirmBy
               ? t('site.reg.sent.bodyBy', {
                   email: SLOT,
-                  when: t.date(confirmBy, { dateStyle: 'medium', timeStyle: 'short' }),
+                  when: t.date(confirmBy, { dateStyle: 'medium', timeStyle: 'short', timeZone: undefined }),
                 })
               : t('site.reg.sent.bodyWithin', { email: SLOT }),
             <span className="font-semibold text-ink">{sentTo}</span>

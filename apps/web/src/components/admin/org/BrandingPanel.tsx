@@ -37,6 +37,10 @@ const ColorField: React.FC<{ label: string; value: string; onChange: (v: string)
   );
 };
 
+/** The entries of `form` that differ from what is saved (an unset value counts as empty). */
+export const changedFields = <K extends string>(form: Record<K, string>, saved: { [P in NoInfer<K>]?: string | null } | undefined) =>
+  Object.fromEntries((Object.entries(form) as [K, string][]).filter(([k, v]) => v !== (saved?.[k] ?? ''))) as Partial<Record<K, string>>;
+
 export const BrandingPanel: React.FC = () => {
   const t = useT();
   const { data, isLoading, error, reload } = useApiData<{ data: TenantSettings }>('/api/v1/admin/tenant');
@@ -65,13 +69,18 @@ export const BrandingPanel: React.FC = () => {
     e.preventDefault();
     setSaved(false);
     run(async () => {
-      await api.patch('/api/v1/admin/tenant', {
-        name: name.trim(),
-        primaryColor: primaryC.trim(),
-        secondaryColor: secondaryC.trim(),
-        logoUrl: logo.trim(),
-        faviconUrl: favicon.trim(),
-      });
+      // Only what was changed here, so another administrator's edit of another field is not undone.
+      const changed = changedFields(
+        {
+          name: name.trim(),
+          primaryColor: primaryC.trim(),
+          secondaryColor: secondaryC.trim(),
+          logoUrl: logo.trim(),
+          faviconUrl: favicon.trim(),
+        },
+        tenant
+      );
+      if (Object.keys(changed).length > 0) await api.patch('/api/v1/admin/tenant', changed);
       setSaved(true);
       await reload();
     });
@@ -101,7 +110,7 @@ export const BrandingPanel: React.FC = () => {
       >
         <label className="block space-y-1 text-xs text-ink-muted font-semibold">
           {t('orgadm.brand.orgName')}
-          <Input required minLength={2} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+          <Input required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div className="grid grid-cols-2 gap-3">
           <ColorField label={t('orgadm.brand.primary')} value={primaryC} onChange={setPrimaryC} />
@@ -132,7 +141,7 @@ export const BrandingPanel: React.FC = () => {
           <span className="text-xs font-bold text-ink">{name || t('orgadm.brand.yourOrg')}</span>
         </div>
 
-        <Button type="submit" disabled={busy || isLoading || !valid}>
+        <Button type="submit" disabled={busy || isLoading || !tenant || !valid}>
           {busy ? t('orgadm.saving') : t('orgadm.brand.save')}
         </Button>
       </form>

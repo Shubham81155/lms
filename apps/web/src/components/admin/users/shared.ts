@@ -3,6 +3,8 @@ import type { Translator } from '@/lib/i18n';
 
 export const ROLES = ['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'TEACHING_ASSISTANT', 'STUDENT', 'PARENT_GUARDIAN', 'AUDITOR'] as const;
 export const STATUSES = ['ACTIVE', 'INVITED', 'LOCKED', 'SUSPENDED'] as const;
+/** What an administrator may set: INVITED comes only from inviting, and would lock out someone who has joined. */
+export const settableStatuses = (current: Status): Status[] => STATUSES.filter((s) => s !== 'INVITED' || current === 'INVITED');
 export type Role = (typeof ROLES)[number];
 export type Status = (typeof STATUSES)[number];
 

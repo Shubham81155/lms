@@ -10,7 +10,7 @@ import { MinorControls } from './MinorControls';
 import { UserEnrollments } from './UserEnrollments';
 import {
   ROLES,
-  STATUSES,
+  settableStatuses,
   STATUS_TONE,
   formatEnumLabel,
   invitationNotice,
@@ -155,7 +155,7 @@ export const UserRow: React.FC<{
                       setConfirm(false);
                     }}
                   >
-                    {STATUSES.map((s) => (
+                    {settableStatuses(person.status).map((s) => (
                       <option key={s} value={s}>
                         {statusName(s)}
                       </option>

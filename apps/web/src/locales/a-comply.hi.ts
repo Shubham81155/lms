@@ -111,6 +111,7 @@ export const complyHi: Record<keyof typeof complyEn, string> = {
   'comply.priv.find': 'खोजें',
   'comply.priv.searching': 'खोजा जा रहा है…',
   'comply.priv.nobody': 'इस खोज से कोई मेल नहीं खाता।',
+  'comply.priv.more': '{total} में से {shown} परिणाम दिखाए जा रहे हैं। सही व्यक्ति खोजने के लिए नाम या ई-मेल पते का और हिस्सा लिखें।',
   'comply.priv.export': 'निर्यात करें',
   'comply.priv.erase': 'मिटाएँ',
   'comply.priv.selfTitle': 'अपना खाता मिटाने के लिए साइडबार में "सुरक्षा और गोपनीयता" का उपयोग करें',

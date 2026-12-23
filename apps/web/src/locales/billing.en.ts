@@ -49,6 +49,10 @@ export const billingEn = {
   'billing.subscribe': 'Subscribe',
   'billing.subscribe.opening': 'Opening the payment page…',
   'billing.subscribe.profileFirst': 'Add your billing details first',
+  'billing.subscribe.againAsk':
+    'An earlier payment is still waiting for confirmation. If you already paid, wait for it: subscribing again could charge you twice.',
+  'billing.subscribe.againConfirm': 'I have not paid, subscribe again',
+  'billing.subscribe.againWait': 'Wait',
   'billing.subscribe.pageError': 'The payment page could not be opened. Please try again or contact us.',
   'billing.title': 'Billing',
   'billing.intro': 'Your plan, what you use of it, your invoices and the GST details they are issued with.',
@@ -81,6 +85,7 @@ export const billingEn = {
     'A payment is waiting for confirmation from Razorpay. If you have paid, this page updates once it arrives; if you left without paying, you can choose a plan again below.',
   'billing.pendingSince':
     'A payment started on {date} is waiting for confirmation from Razorpay. If you have paid, this page updates once it arrives; if you left without paying, you can choose a plan again below.',
+  'billing.assignedByOperator': 'The platform operator assigned this plan. Contact them to change or end it.',
   'billing.choosePlanBelow': 'Choose a plan below to subscribe.',
   'billing.resume': 'Keep my subscription',
   'billing.cancel.confirm': 'Cancel at period end',
