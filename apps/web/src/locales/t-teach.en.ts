@@ -80,6 +80,7 @@ export const teachEn = {
   'teach.cal.confirmDelete': 'Delete “{title}”? Learners will no longer see it.',
   'teach.cal.deleteEvent': 'Delete event',
   'teach.cal.keep': 'Keep',
+  'teach.cal.noCourses': 'You can add events once you teach a course.',
   'teach.cal.onlyStaff': 'Only instructors and administrators can add events.',
   'teach.cal.new': '+ New event',
   'teach.cal.fieldTitle': 'Title',
@@ -102,6 +103,8 @@ export const teachEn = {
   'teach.roster.dialog': 'Course learners',
   'teach.roster.title': 'Learners',
   'teach.roster.subtitle': 'Progress follows the lessons learners finish. Only you can record that a learner completed the course.',
+  'teach.roster.subtitleAssistant':
+    'Progress follows the lessons learners finish. Only an instructor or administrator can record that a learner completed the course.',
   'teach.roster.course': 'Course',
   'teach.roster.close': 'Close',
   'teach.roster.loading': 'Loading…',

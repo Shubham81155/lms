@@ -31804,10 +31804,14 @@
                         "holdExpiresAt",
                         "expired"
                       ]
+                    },
+                    "applicantMailed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "data"
+                    "data",
+                    "applicantMailed"
                   ]
                 }
               }

@@ -2,6 +2,21 @@
 export const operatorEn = {
   // Shared
   'operator.cancel': 'Cancel',
+  'operator.team.intro': 'Platform administrators with super administrator privileges across the platform operator organisation.',
+  'operator.team.invite': 'Invite operator',
+  'operator.team.inviteTitle': 'Invite platform operator',
+  'operator.team.firstName': 'First name',
+  'operator.team.lastName': 'Last name',
+  'operator.team.email': 'Institutional / Operator Email',
+  'operator.team.sending': 'Sending invite…',
+  'operator.team.send': 'Send invitation',
+  'operator.team.active': 'Team members',
+  'operator.team.loading': 'Loading operator team…',
+  'operator.team.none': 'No operators found.',
+  'operator.team.you': 'You',
+  'operator.team.lastActive': 'Last active: {date}',
+  'operator.team.count.one': '{count} operator',
+  'operator.team.count.other': '{count} operators',
   'operator.team.invited': 'Invitation sent to {email}.',
   'operator.team.inviteFailed': '{email} was added, but the invitation e-mail could not be sent. Resend it once mail works.',
   'operator.team.noMail':
@@ -226,5 +241,6 @@ export const operatorEn = {
   'operator.req.rejectButton': 'Reject request',
   'operator.req.reasonShort': 'Give a reason of at least 5 characters.',
   'operator.req.msg.approved': '"{name}" is approved and created. {invite}',
+  'operator.req.msg.rejectedNoMail': '"{name}" is rejected, but the e-mail to {email} could not be sent. Tell them the reason yourself.',
   'operator.req.msg.rejected': '"{name}" is rejected. {email} was told why.',
 } as const;

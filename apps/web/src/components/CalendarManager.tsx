@@ -139,7 +139,7 @@ export const CalendarManager: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const t = useT();
   const { user } = useAuth();
   const isAdmin = user?.role === 'TENANT_ADMIN' || user?.role === 'SUPER_ADMIN';
-  const { courses } = useStaffCourses({ editableOnly: true });
+  const { courses, isLoading: coursesLoading } = useStaffCourses({ editableOnly: true });
   const [filter, setFilter] = useState<string>('');
   const [mode, setMode] = useState<'new' | { edit: string } | { del: string } | null>(null);
   const { busy, error, run, clearError } = useAction();
@@ -322,7 +322,11 @@ export const CalendarManager: React.FC<{ onClose: () => void }> = ({ onClose }) 
           </ul>
 
           {courses.length === 0 && !isAdmin ? (
-            <p className="text-[11px] text-ink-subtle">{t('teach.cal.onlyStaff')}</p>
+            !coursesLoading && (
+              <p className="text-[11px] text-ink-subtle">
+                {t(user?.role === 'INSTRUCTOR' ? 'teach.cal.noCourses' : 'teach.cal.onlyStaff')}
+              </p>
+            )
           ) : mode === 'new' ? (
             <Form
               initial={blank}

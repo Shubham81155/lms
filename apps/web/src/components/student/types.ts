@@ -17,6 +17,8 @@ export interface DisplayCourse {
   id: string;
   enrollmentId: string;
   open: boolean;
+  /** False while the course is a draft (again) or archived: learners cannot open it. */
+  available: boolean;
   code: string;
   title: string;
   progress: number;

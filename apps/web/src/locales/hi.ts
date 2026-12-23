@@ -3,6 +3,7 @@ import { billingHi } from './billing.hi';
 import { plansHi } from './plans.hi';
 import { learnHi } from './s-learn.hi';
 import { workHi } from './s-work.hi';
+import { accountHi } from './s-account.hi';
 import { communityHi } from './s-community.hi';
 import { privacyHi } from './s-privacy.hi';
 import { gradingHi } from './t-grading.hi';
@@ -31,6 +32,7 @@ export const hi: Record<MessageKey, string> = {
   ...plansHi,
   ...learnHi,
   ...workHi,
+  ...accountHi,
   ...communityHi,
   ...privacyHi,
   ...gradingHi,
