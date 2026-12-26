@@ -4,6 +4,7 @@ import { basePrisma, prisma } from './prisma';
 import { logger } from './logger';
 import { sendMail } from './mailer';
 import { hourInZone, inQuietHours } from './notify';
+import { jobRound } from './job-lock';
 import { tenantUrl } from './tenant-url';
 
 // Sends the e-mails queued by notify() (emailStatus = PENDING). Safe to run on several instances at
@@ -184,17 +185,13 @@ export function startEmailDispatcher(): () => void {
   const seconds = config.EMAIL_DISPATCH_INTERVAL_SECONDS;
   if (seconds <= 0) return () => {};
   if (timer) return stopEmailDispatcher;
-  let running = false;
-  timer = setInterval(async () => {
-    if (running) return;
-    running = true;
-    try {
+  timer = setInterval(
+    jobRound('email-dispatch', async () => {
       const r = await dispatchPendingEmails();
       if (r.sent || r.failed) logger.info(r, 'notification e-mails processed');
-    } finally {
-      running = false;
-    }
-  }, seconds * 1000);
+    }),
+    seconds * 1000
+  );
   timer.unref();
   return stopEmailDispatcher;
 }

@@ -3,6 +3,7 @@ import { config } from '../config';
 import { basePrisma, prisma } from './prisma';
 import { logger } from './logger';
 import { signCallback } from '../routes/integrations.routes';
+import { jobRound } from './job-lock';
 import { copyleaksConfigured, newScanId, submitCopyleaksScan } from './copyleaks';
 
 // Outbound similarity checks. A text submission is queued (plagiarismStatus = PENDING) when it is
@@ -141,17 +142,13 @@ export function startPlagiarismSubmitWorker(): () => void {
   const seconds = config.PLAGIARISM_SUBMIT_INTERVAL_SECONDS;
   if (seconds <= 0 || !outboundPlagiarismEnabled()) return () => {};
   if (timer) return stopPlagiarismSubmitWorker;
-  let running = false;
-  timer = setInterval(async () => {
-    if (running) return;
-    running = true;
-    try {
+  timer = setInterval(
+    jobRound('plagiarism-submit', async () => {
       const r = await submitDuePlagiarismChecks();
       if (r.submitted || r.retried || r.failed) logger.info(r, 'plagiarism submissions processed');
-    } finally {
-      running = false;
-    }
-  }, seconds * 1000);
+    }),
+    seconds * 1000
+  );
   timer.unref();
   return stopPlagiarismSubmitWorker;
 }

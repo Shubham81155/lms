@@ -8,6 +8,7 @@ import { logAuditEvent } from '../lib/audit';
 import { takesSeat, withSeat, tenantFeatures } from '../lib/features';
 import { hashOneTimeToken } from '../lib/one-time-token';
 import { HttpError } from '../lib/http';
+import { logger } from '../lib/logger';
 import { dispatchWebhook } from '../lib/webhooks';
 
 // SCIM 2.0 (RFC 7643/7644) user provisioning for IdPs (Okta, Entra ID). Authenticated with a
@@ -57,7 +58,7 @@ const handle = (fn: (req: Request, res: Response) => Promise<unknown>) => async 
   }
 };
 
-async function scimAuth(req: Request, res: Response, next: NextFunction) {
+async function verifyScimToken(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
   if (!token) return fail(res, new ScimError(401, 'Bearer token required'));
@@ -74,6 +75,14 @@ async function scimAuth(req: Request, res: Response, next: NextFunction) {
   return runWithTenant(row.tenantId, async () => {
     if (!(await tenantFeatures(row.tenantId)).scim) return fail(res, new ScimError(403, 'SCIM is not enabled for this organisation'));
     return next();
+  });
+}
+// Express does not catch what an async middleware throws. 503, not 401: the token may be fine, so the provider should retry.
+// The API description (openapi/spec.ts) recognises this middleware by its name.
+function scimAuth(req: Request, res: Response, next: NextFunction) {
+  verifyScimToken(req, res, next).catch((err) => {
+    logger.error({ err, requestId: req.id }, 'could not verify a SCIM token');
+    fail(res, new ScimError(503, 'Unable to verify the token. Try again shortly.'));
   });
 }
 router.use(scimAuth);
