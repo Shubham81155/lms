@@ -261,7 +261,7 @@ function LoginForm() {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded border-line accent-brand"
+                    className="rounded border-line"
                   />
                   <span>{t('login.remember')}</span>
                 </label>

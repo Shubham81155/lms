@@ -384,7 +384,7 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
                   {choicesFor(q).map((c) => (
                     <label
                       key={c.id}
-                      className={`flex items-center gap-3 p-3 rounded-xl border text-xs cursor-pointer ${values[q.id] === c.id ? 'border-brand bg-brand/15 text-ink' : 'border-line bg-canvas text-ink hover:border-line'}`}
+                      className={`flex items-center gap-3 p-3 rounded-xl border text-xs cursor-pointer ${values[q.id] === c.id ? 'border-brand-mark bg-brand/15 text-ink' : 'border-line bg-canvas text-ink hover:border-line'}`}
                     >
                       <input type="radio" name={q.id} checked={values[q.id] === c.id} onChange={() => set(q.id, c.id)} />
                       {c.text}
@@ -400,7 +400,7 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
                     return (
                       <label
                         key={c.id}
-                        className={`flex items-center gap-3 p-3 rounded-xl border text-xs cursor-pointer ${picked ? 'border-brand bg-brand/15 text-ink' : 'border-line bg-canvas text-ink hover:border-line'}`}
+                        className={`flex items-center gap-3 p-3 rounded-xl border text-xs cursor-pointer ${picked ? 'border-brand-mark bg-brand/15 text-ink' : 'border-line bg-canvas text-ink hover:border-line'}`}
                       >
                         <input
                           type="checkbox"
@@ -450,7 +450,7 @@ export const QuizTaker: React.FC<{ quizId: string; onClose: () => void; onFinish
                       key={x.id}
                       onClick={() => setIndex(i)}
                       aria-label={t(isAnswered(values[x.id]) ? 'learn.quiz.navQuestionAnswered' : 'learn.quiz.navQuestion', { n: i + 1 })}
-                      className={`h-6 w-6 rounded-md text-[10px] font-bold border ${i === index ? 'border-brand text-ink' : isAnswered(values[x.id]) ? 'bg-success/10 text-success border-success/30' : 'bg-canvas text-ink-subtle border-line'}`}
+                      className={`h-6 w-6 rounded-md text-[10px] font-bold border ${i === index ? 'border-brand-mark text-ink' : isAnswered(values[x.id]) ? 'bg-success/10 text-success border-success/30' : 'bg-canvas text-ink-subtle border-line'}`}
                     >
                       {i + 1}
                     </button>
