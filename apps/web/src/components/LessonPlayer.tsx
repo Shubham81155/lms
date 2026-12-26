@@ -120,7 +120,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/90 p-3 backdrop-blur-md md:p-6"
+      className="pop-overlay fixed inset-0 z-50 flex items-center justify-center bg-canvas/90 p-3 backdrop-blur-md md:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={t('learn.lesson.dialog')}

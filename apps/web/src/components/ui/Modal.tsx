@@ -54,7 +54,7 @@ const ModalDialog = React.forwardRef<HTMLDivElement, Omit<ModalProps, 'open'>>(
     return (
       <div
         ref={ref}
-        className={clsx('fixed inset-0 z-50 flex items-center justify-center bg-canvas/85 p-4 backdrop-blur-md', className)}
+        className={clsx('pop-overlay fixed inset-0 z-50 flex items-center justify-center bg-canvas/85 p-4 backdrop-blur-md', className)}
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}

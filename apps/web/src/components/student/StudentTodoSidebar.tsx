@@ -71,7 +71,7 @@ export const StudentTodoSidebar: React.FC<{
                 <li key={`${item.type}-${item.id}`}>
                   <button
                     onClick={() => (quiz ? onOpenQuiz(item.id) : onOpenAssignments(item.course.id))}
-                    className="w-full text-left p-3 bg-canvas hover:bg-surface/90 rounded-xl border border-line/80 hover:border-brand/50 space-y-2 transition-all group shadow-sm"
+                    className="w-full text-left p-3 bg-canvas hover:bg-surface/90 rounded-xl border border-line/80 hover:border-brand/50 space-y-2 lift group shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="min-w-0 break-words text-xs font-bold text-ink group-hover:text-brand-fg transition-colors">
@@ -142,7 +142,7 @@ export const StudentTodoSidebar: React.FC<{
             <button
               key={a.id}
               onClick={() => onOpenAnnouncements({ id: a.course.id, label: a.course.code })}
-              className="w-full text-left p-3 bg-canvas hover:bg-surface/90 rounded-xl border border-line/80 hover:border-brand/50 space-y-1"
+              className="w-full text-left p-3 bg-canvas hover:bg-surface/90 rounded-xl border border-line/80 hover:border-brand/50 space-y-1 lift"
             >
               <div className="flex items-center justify-between gap-2 text-[10px] text-ink-subtle">
                 <span className="font-bold">{a.course.code}</span>

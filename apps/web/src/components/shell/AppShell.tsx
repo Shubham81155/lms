@@ -11,6 +11,7 @@ import { TopBar, type TopBarSearch } from '@/components/shell/TopBar';
 import { SupportBanner, useSupportSession } from '@/components/shell/SupportBanner';
 import { useReadOnlyForms } from '@/components/shell/useReadOnlyForms';
 import { useDrawerBehavior, useSidebar } from '@/hooks/useSidebar';
+import { usePageEnter } from '@/hooks/usePageEnter';
 import { currentTab, visibleSections, type Area, type NavItem } from '@/lib/navigation';
 import { useT } from '@/lib/i18n';
 
@@ -42,6 +43,8 @@ export function AppShell({ area, activeKey, onNavigate, actions, search, childre
   const support = useSupportSession();
   // A read-only support session cannot change anything: say so by locking the page's form controls.
   useReadOnlyForms(mainRef, support?.scope === 'READ_ONLY');
+  // A learner's "exams" item only scrolls the courses screen, so it is not a new screen.
+  usePageEnter(mainRef, area === 'student' && activeKey === 'exams' ? 'courses' : activeKey);
   useDrawerBehavior(mobileOpen, drawerRef, closeMobile);
 
   const sections = visibleSections(area, actions, user?.role);
@@ -63,7 +66,7 @@ export function AppShell({ area, activeKey, onNavigate, actions, search, childre
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-ink lg:flex">
+    <div className="min-h-screen text-ink lg:flex">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-xl focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-brand"

@@ -190,13 +190,7 @@ export default function RegisterOrganisationPage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col relative overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="absolute top-24 left-1/2 -translate-x-1/2 h-[420px] w-[720px] max-w-full rounded-full bg-brand/15 blur-3xl"
-      />
-      <div aria-hidden="true" className="absolute bottom-0 right-0 h-[300px] w-[300px] rounded-full bg-accent/10 blur-3xl" />
-
+    <div className="min-h-screen text-ink flex flex-col relative overflow-hidden">
       <PublicHeader back signIn />
 
       <main id={MAIN_ID} className="relative flex-1 px-4 sm:px-6 py-8 sm:py-12">

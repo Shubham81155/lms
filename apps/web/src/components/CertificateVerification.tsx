@@ -59,7 +59,7 @@ export const CertificateVerification: React.FC<CertificateVerificationProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-canvas/85 backdrop-blur-md flex items-center justify-center p-4 print:static print:bg-white print:p-0"
+      className="pop-overlay fixed inset-0 z-50 bg-canvas/85 backdrop-blur-md flex items-center justify-center p-4 print:static print:bg-white print:p-0"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cert-h"

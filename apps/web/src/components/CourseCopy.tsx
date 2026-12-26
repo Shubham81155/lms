@@ -88,7 +88,7 @@ export const CourseCopy: React.FC<{ courseId: string; onClose: () => void; onCop
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-canvas/85 backdrop-blur-md flex items-center justify-center p-4"
+      className="pop-overlay fixed inset-0 z-50 bg-canvas/85 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="course-copy-h"

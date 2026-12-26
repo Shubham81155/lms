@@ -87,7 +87,7 @@ export const CourseContentEditor: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/85 p-4 backdrop-blur-md"
+      className="pop-overlay fixed inset-0 z-50 flex items-center justify-center bg-canvas/85 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label={t('builder.editor.title')}

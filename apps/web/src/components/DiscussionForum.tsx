@@ -88,7 +88,7 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({ courseCode, co
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-canvas/85 backdrop-blur-md flex items-center justify-center p-4"
+      className="pop-overlay fixed inset-0 z-50 bg-canvas/85 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="forum-h"
@@ -449,7 +449,7 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({ courseCode, co
       </div>
 
       {showReports && (
-        <div className="fixed inset-0 z-[55] flex items-center justify-center p-4">
+        <div className="pop-overlay fixed inset-0 z-[55] flex items-center justify-center p-4">
           <div className="relative h-[88vh] w-full max-w-3xl overflow-hidden rounded-3xl border border-line shadow-2xl">
             <ReportsPanel
               flags={queue.flags}
@@ -471,7 +471,7 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({ courseCode, co
 
       {/* New Question Modal */}
       {showNewThreadModal && (
-        <div className="fixed inset-0 z-50 bg-canvas/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="pop-overlay fixed inset-0 z-50 bg-canvas/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-surface border border-line rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h4 className="font-bold text-sm text-ink">{t('community.forum.newTitle')}</h4>

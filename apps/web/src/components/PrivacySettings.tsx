@@ -57,7 +57,7 @@ export const PrivacySettings: React.FC<{ onClose: () => void; onOpenProfile?: ()
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-canvas/85 backdrop-blur-md flex items-center justify-center p-4"
+      className="pop-overlay fixed inset-0 z-50 bg-canvas/85 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="privacy-h"

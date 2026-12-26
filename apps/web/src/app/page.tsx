@@ -149,7 +149,7 @@ export default function Home() {
   }, [user, isLoading, router]);
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+    <div className="min-h-screen text-ink flex flex-col">
       <PublicHeader
         sticky
         nav={
