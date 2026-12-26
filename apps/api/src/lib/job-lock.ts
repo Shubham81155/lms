@@ -42,6 +42,26 @@ export async function withJobLock<T>(name: string, fn: () => Promise<T>, maxMs =
   }
 }
 
+/**
+ * The callback for a job's interval timer: skips a round while the previous one is still going, and logs a failed
+ * round instead of throwing. Nothing awaits a timer's callback, so an error escaping it (the database being away for
+ * a moment, say) would end the whole process.
+ */
+export function jobRound(name: string, fn: () => Promise<unknown>): () => Promise<void> {
+  let running = false;
+  return async () => {
+    if (running) return;
+    running = true;
+    try {
+      await fn();
+    } catch (err) {
+      logger.error({ err, job: name }, 'background job failed');
+    } finally {
+      running = false;
+    }
+  };
+}
+
 const timers = new Map<string, NodeJS.Timeout>();
 
 /**
@@ -50,18 +70,10 @@ const timers = new Map<string, NodeJS.Timeout>();
  */
 export function startPeriodicJob(name: string, intervalSeconds: number, fn: () => Promise<unknown>, maxMs?: number): void {
   if (intervalSeconds <= 0 || timers.has(name)) return;
-  let running = false;
-  const timer = setInterval(async () => {
-    if (running) return;
-    running = true;
-    try {
-      await withJobLock(name, fn, maxMs);
-    } catch (err) {
-      logger.error({ err, job: name }, 'background job failed');
-    } finally {
-      running = false;
-    }
-  }, intervalSeconds * 1000);
+  const timer = setInterval(
+    jobRound(name, () => withJobLock(name, fn, maxMs)),
+    intervalSeconds * 1000
+  );
   timer.unref();
   timers.set(name, timer);
 }

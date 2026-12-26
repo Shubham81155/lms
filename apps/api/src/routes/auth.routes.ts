@@ -1,3 +1,4 @@
+import { route } from '../lib/http';
 import { logger } from '../lib/logger';
 import { rateLimitStore } from '../lib/rate-limit-store';
 import { Router, Request, Response } from 'express';
@@ -262,27 +263,31 @@ function isPlatformOperator(role: string, tenantSlug: string | undefined): boole
  * POST /api/v1/auth/logout
  * Always clears the session cookie, even if the token has already expired.
  */
-router.post('/logout', optionalAuth, async (req: Request, res: Response) => {
-  clearAuthCookie(res);
+router.post(
+  '/logout',
+  optionalAuth,
+  route('Failed to sign out', async (req, res) => {
+    clearAuthCookie(res);
 
-  if (req.user) {
-    // Signing out of a platform-operator support session ends it as POST /support/exit does.
-    await endSupportSession(req, 'logout');
-    // Sign out invalidates the token itself, not just the browser cookie (so a copied token is dead too).
-    await revokeSessions(req.user.id);
-    await logAuditEvent({
-      tenantId: req.user.tenantId,
-      userId: req.user.id,
-      action: 'USER_LOGOUT',
-      resourceType: 'USER',
-      resourceId: req.user.id,
-      ipAddress: req.ip,
-      userAgent: req.headers['user-agent'],
-    });
-  }
+    if (req.user) {
+      // Signing out of a platform-operator support session ends it as POST /support/exit does.
+      await endSupportSession(req, 'logout');
+      // Sign out invalidates the token itself, not just the browser cookie (so a copied token is dead too).
+      await revokeSessions(req.user.id);
+      await logAuditEvent({
+        tenantId: req.user.tenantId,
+        userId: req.user.id,
+        action: 'USER_LOGOUT',
+        resourceType: 'USER',
+        resourceId: req.user.id,
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+      });
+    }
 
-  return res.status(200).json({ message: 'Successfully logged out' });
-});
+    return res.status(200).json({ message: 'Successfully logged out' });
+  })
+);
 
 /**
  * GET /api/v1/auth/me

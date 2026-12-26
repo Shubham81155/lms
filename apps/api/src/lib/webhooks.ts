@@ -9,6 +9,7 @@ import { prisma, basePrisma } from './prisma';
 import { logger } from './logger';
 import { config } from '../config';
 import { decryptSecret } from './mfa';
+import { jobRound } from './job-lock';
 
 export const WEBHOOK_EVENTS = ['enrollment.completed', 'certificate.issued', 'quiz.submitted', 'user.provisioned', 'webhook.test'] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
@@ -315,17 +316,13 @@ export function startWebhookRetryWorker(): () => void {
   const seconds = config.WEBHOOK_RETRY_INTERVAL_SECONDS;
   if (seconds <= 0) return () => {};
   if (timer) return stopWebhookRetryWorker;
-  let running = false;
-  timer = setInterval(async () => {
-    if (running) return;
-    running = true;
-    try {
+  timer = setInterval(
+    jobRound('webhook-retry', async () => {
       const r = await retryDueWebhooks();
       if (r.retried || r.dropped) logger.info(r, 'webhook retries processed');
-    } finally {
-      running = false;
-    }
-  }, seconds * 1000);
+    }),
+    seconds * 1000
+  );
   timer.unref();
   return stopWebhookRetryWorker;
 }
