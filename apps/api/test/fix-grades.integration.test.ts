@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { PrismaClient, type GlobalRole, type CourseStatus } from '@prisma/client';
@@ -220,6 +220,52 @@ describe('editing a course', () => {
     await Promise.all(['l1', 'l2'].map((x) => s1.post(`/api/v1/courses/race/lessons/race-${x}/complete`).send({})));
     expect((await enrolment('race-s1')).status).toBe('COMPLETED');
     expect(await admin.notification.count({ where: { userId: 's1', title: 'You completed Title race' } })).toBe(1);
+  });
+
+  /** Holds `lock`, lets `send` run until it waits for it, records `status` on the enrollment, then lets go. */
+  const overtake = async (id: string, status: 'COMPLETED' | 'DROPPED', lock: string, send: () => Promise<request.Response>) => {
+    let response!: Promise<request.Response>;
+    await admin.$transaction(
+      async (tx) => {
+        await tx.$executeRawUnsafe(lock);
+        response = send();
+        await vi.waitFor(
+          async () => {
+            const [row] = await admin.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM pg_locks WHERE NOT granted`;
+            expect(Number(row.n)).toBeGreaterThan(0);
+          },
+          { timeout: 10_000, interval: 25 }
+        );
+        await tx.enrollment.update({ where: { id }, data: { status } });
+      },
+      { timeout: 20_000 }
+    );
+    return response;
+  };
+
+  it.each(['COMPLETED', 'DROPPED'] as const)('finishing a lesson does not undo a result recorded meanwhile (%s)', async (status) => {
+    const id = `late-${status.toLowerCase()}`;
+    await course(id, 'PUBLISHED', 2);
+    await enrol(id, 's1');
+    await finished(id, 's1', 'l1');
+    const s1 = await as('s1');
+    // Finishing a lesson reads the enrollment, then writes LessonProgress: the lock stops it in between.
+    await overtake(`${id}-s1`, status, 'LOCK TABLE "LessonProgress" IN EXCLUSIVE MODE', async () =>
+      s1.post(`/api/v1/courses/${id}/lessons/${id}-l2/complete`).send({})
+    );
+    expect((await enrolment(`${id}-s1`)).status).toBe(status);
+    expect(await admin.notification.count({ where: { userId: 's1', title: `You completed Title ${id}` } })).toBe(0);
+  });
+
+  it('a learner reporting progress does not undo a completion recorded meanwhile', async () => {
+    await course('report', 'PUBLISHED', 2);
+    await enrol('report', 's1');
+    const s1 = await as('s1');
+    const res = await overtake('report-s1', 'COMPLETED', `SELECT id FROM "Enrollment" WHERE id = 'report-s1' FOR UPDATE`, async () =>
+      s1.patch('/api/v1/enrollments/report-s1/progress').send({ progressPercent: 50 })
+    );
+    expect(res.status).toBe(409);
+    expect((await enrolment('report-s1')).status).toBe('COMPLETED');
   });
 });
 

@@ -649,9 +649,16 @@ router.patch(
       } else if (progressPercent > 0 && status === EnrollmentStatus.ENROLLED) {
         status = EnrollmentStatus.IN_PROGRESS;
       }
-      updated = await prisma.enrollment.update({
-        where: { id },
+      // Decided from the status read above, so written only if it still holds: this must not undo a completion
+      // or withdrawal recorded meanwhile.
+      const live: EnrollmentStatus[] = [EnrollmentStatus.ENROLLED, EnrollmentStatus.IN_PROGRESS];
+      const { count } = await prisma.enrollment.updateMany({
+        where: { id, status: { in: live.includes(enrollment.status) ? live : [enrollment.status] } },
         data: { progressPercent, finalGrade: grade, status, completedAt },
+      });
+      if (count === 0) throw new HttpError(409, 'This enrollment has just changed. Reload the page and try again.');
+      updated = await prisma.enrollment.findUniqueOrThrow({
+        where: { id },
         include: { course: { select: { id: true, code: true, title: true } } },
       });
       if (enrollment.status === EnrollmentStatus.COMPLETED) await revokeCertificates([id]);
