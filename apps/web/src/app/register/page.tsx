@@ -387,7 +387,7 @@ export default function RegisterOrganisationPage() {
                     required
                     checked={terms}
                     onChange={(e) => setTerms(e.target.checked)}
-                    className="mt-0.5 rounded border-line accent-brand"
+                    className="mt-0.5 rounded border-line"
                   />
                   <span>{t('site.reg.terms')}</span>
                 </label>

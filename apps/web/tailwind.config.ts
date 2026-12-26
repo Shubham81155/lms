@@ -27,6 +27,7 @@ const config: Config = {
           DEFAULT: 'rgb(var(--brand) / <alpha-value>)',
           hover: 'rgb(var(--brand-hover) / <alpha-value>)',
           fg: 'rgb(var(--brand-fg) / <alpha-value>)',
+          mark: 'var(--brand-mark)',
         },
         'on-brand': 'rgb(var(--on-brand) / <alpha-value>)',
         accent: 'rgb(var(--accent) / <alpha-value>)',

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
-import { CANVAS } from '../src/lib/branding';
+import { brandTokens, CANVAS, shade } from '../src/lib/branding';
 
 // WCAG 2.2 AA colour contrast of the design tokens, read from globals.css itself, so a token change that breaks
 // legibility fails here instead of in a review. Text needs 4.5:1 (SC 1.4.3); borders of controls and focus rings 3:1 (SC 1.4.11).
@@ -70,6 +70,21 @@ describe.each([
 
   it('text on a filled danger button is at least 4.5:1', () => {
     expect(ratio(t['on-danger'], t['danger'])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('marks in the brand colour (chosen answers, radio buttons) stand out at 3:1, whatever brand colour is accepted', () => {
+    const lighter =
+      Number(
+        /--brand-mark: color-mix\(in srgb, rgb\(var\(--brand\)\), white (\d+)%\);/.exec(
+          rule(name === 'dark' ? ':root' : 'html:not(.dark)')
+        )?.[1]
+      ) / 100;
+    for (const hex of ['#4f46e5', '#a51c30', '#0f172a', '#14532d', '#1e3a8a', '#6b21a8', '#767676']) {
+      const accepted = brandTokens(hex, name);
+      if (!accepted) continue;
+      const mark = shade(accepted.brand.split(' ').map(Number) as Rgb, lighter);
+      for (const bg of SURFACES) expect(ratio(mark, t[bg]), `${hex} on ${bg}`).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it('white text on a filled brand button is at least 4.5:1', () => {

@@ -45,6 +45,7 @@
   --brand: 79 70 229; /* filled buttons; white text on it is 6.3:1 */
   --brand-hover: 95 98 240; /* white text on it is 4.7:1 */
   --brand-fg: 184 195 255; /* brand-coloured text and icons */
+  --brand-mark: color-mix(in srgb, rgb(var(--brand)), white 40%); /* thin marks: radio buttons, outline of the chosen item */
   --on-brand: 255 255 255;
   --accent: 251 191 36; /* amber highlight */
   --success: 52 211 153;
@@ -82,6 +83,7 @@ html:not(.dark) {
   --brand: 79 70 229;
   --brand-hover: 67 56 202;
   --brand-fg: 67 56 202;
+  --brand-mark: color-mix(in srgb, rgb(var(--brand)), white 0%);
   --on-brand: 255 255 255;
   --accent: 146 64 4;
   --success: 2 88 64; /* 4.5:1 on its own 10% tint over every surface */
@@ -216,6 +218,10 @@ nextjs-portal,
  * surface in both themes), and form fields, which usually only change their border colour, add a ring beside it.
  */
 @layer base {
+  /* Radio buttons, checkboxes and sliders in the organisation's colour instead of the browser's blue. */
+  :root {
+    accent-color: var(--brand-mark);
+  }
   /* Fields without a background of their own are tinted like the page, not browser white (:where, so any utility wins). */
   :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), select, textarea) {
     background-color: rgb(var(--canvas));

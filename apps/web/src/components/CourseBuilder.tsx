@@ -277,7 +277,7 @@ export const CourseBuilder: React.FC<CourseBuilderProps> = ({ onClose, onSave })
                   max="100"
                   value={passingGradePercent}
                   onChange={(e) => setPassingGradePercent(Number(e.target.value))}
-                  className="w-full accent-brand mt-1"
+                  className="w-full mt-1"
                 />
               </div>
 
