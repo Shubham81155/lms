@@ -206,8 +206,10 @@ export async function recordLessonsDone(tenantId: string, courseId: string, user
   const progressPercent = progressFromLessons(completedLessons, totalLessons);
   const live = enrollment.status === EnrollmentStatus.ENROLLED || enrollment.status === EnrollmentStatus.IN_PROGRESS;
   if (live) {
-    await prisma.enrollment.update({
-      where: { id: enrollment.id },
+    // Only while it is still live: a result or withdrawal recorded meanwhile stands. Writing over a
+    // completion would let the course complete, and send its notices, a second time.
+    await prisma.enrollment.updateMany({
+      where: { id: enrollment.id, status: { in: [EnrollmentStatus.ENROLLED, EnrollmentStatus.IN_PROGRESS] } },
       data: { progressPercent, status: progressPercent > 0 ? EnrollmentStatus.IN_PROGRESS : enrollment.status },
     });
   }
