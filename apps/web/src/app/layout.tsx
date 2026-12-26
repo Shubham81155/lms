@@ -30,7 +30,7 @@ export default async function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-canvas antialiased text-ink transition-colors duration-200">
+      <body className="min-h-screen bg-canvas antialiased text-ink">
         <LocaleProvider initial={locale}>
           <ThemeProvider>
             <BrandingProvider>

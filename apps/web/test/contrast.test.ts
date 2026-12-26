@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
+import { CANVAS } from '../src/lib/branding';
 
 // WCAG 2.2 AA colour contrast of the design tokens, read from globals.css itself, so a token change that breaks
 // legibility fails here instead of in a review. Text needs 4.5:1 (SC 1.4.3); borders of controls and focus rings 3:1 (SC 1.4.11).
@@ -13,6 +14,10 @@ const tokens = (block: string): Record<string, Rgb> => {
   for (const m of block.matchAll(/--([a-z-]+):\s*(\d+) (\d+) (\d+);/g)) out[m[1]] = [Number(m[2]), Number(m[3]), Number(m[4])];
   return out;
 };
+/** The strength of each background glow at its centre. */
+const alphas = (block: string): Record<string, number> =>
+  Object.fromEntries([...block.matchAll(/--(glow-[a-z]+)-alpha: ([\d.]+);/g)].map((m) => [m[1], Number(m[2])]));
+const mix = (over: Rgb, under: Rgb, alpha: number) => under.map((c, i) => c + (over[i] - c) * alpha) as Rgb;
 /** The declarations of the first rule whose selector is exactly `selector`. */
 const rule = (selector: string) => {
   const start = css.indexOf(`${selector} {`);
@@ -37,9 +42,26 @@ const TEXT = ['ink', 'ink-muted', 'ink-subtle', 'brand-fg', 'accent', 'success',
 const SURFACES = ['canvas', 'surface', 'raised'];
 
 describe.each([
-  ['dark', dark],
-  ['light', light],
-])('%s theme', (_name, t) => {
+  ['dark', dark, alphas(rule(':root'))],
+  ['light', light, alphas(rule('html:not(.dark)'))],
+] as const)('%s theme', (name, t, glow) => {
+  it('the canvas in lib/branding.ts matches the token', () => {
+    expect(CANVAS[name]).toEqual(t.canvas);
+  });
+
+  // The brand glow takes the organisation's colour; black is the darkest one the app can be given.
+  const GLOWS: [string, Rgb, number][] = [
+    ['brand', t.brand, glow['glow-brand']],
+    ['black brand', [0, 0, 0], glow['glow-brand']],
+    ['second', t['glow-second'], glow['glow-second']],
+    ['third', t['glow-third'], glow['glow-third']],
+  ];
+  for (const fg of TEXT)
+    for (const [label, colour, alpha] of GLOWS)
+      it(`${fg} text on the ${label} glow is at least 4.5:1`, () => {
+        expect(ratio(t[fg], mix(colour, t.canvas, alpha))).toBeGreaterThanOrEqual(4.5);
+      });
+
   for (const fg of TEXT)
     for (const bg of SURFACES)
       it(`${fg} text on ${bg} is at least 4.5:1`, () => {

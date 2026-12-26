@@ -63,7 +63,7 @@ export default function PlatformPage() {
 
   if (!allowed) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-canvas text-xs text-ink-muted" role="status">
+      <main className="flex min-h-screen items-center justify-center text-xs text-ink-muted" role="status">
         {isLoading ? t('common.loading') : t('operator.page.redirecting')}
       </main>
     );
@@ -148,7 +148,7 @@ export default function PlatformPage() {
                   key={st.label}
                   type="button"
                   onClick={st.onClick}
-                  className="space-y-3 rounded-2xl border border-line bg-surface p-5 text-left shadow-lg transition-colors hover:border-brand/40"
+                  className="space-y-3 rounded-2xl border border-line bg-surface p-5 text-left shadow-lg lift hover:border-brand/40"
                 >
                   {body}
                 </button>

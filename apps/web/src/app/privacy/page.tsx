@@ -24,7 +24,7 @@ export default function PrivacyNoticePage() {
   const n = data?.data;
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+    <div className="min-h-screen text-ink flex flex-col">
       <PublicHeader back />
       <main id={MAIN_ID} className="flex-1 px-4 py-8 sm:p-6">
         <div className="mx-auto w-full max-w-2xl bg-surface border border-line rounded-3xl p-6 sm:p-8 space-y-6">

@@ -65,7 +65,7 @@ export const StudentCourseCard: React.FC<{
         {course.available ? (
           <button
             onClick={onOpenLesson}
-            className="w-full text-left bg-canvas hover:bg-surface rounded-xl p-2.5 border border-line/80 hover:border-brand/50 text-xs transition-colors group/les"
+            className="w-full text-left bg-canvas hover:bg-surface rounded-xl p-2.5 border border-line/80 hover:border-brand/50 text-xs lift group/les"
           >
             <div className="flex items-center justify-between text-[10px] text-ink-subtle uppercase font-semibold">
               <span>

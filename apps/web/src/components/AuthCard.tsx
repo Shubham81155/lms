@@ -4,11 +4,7 @@ import { PublicFooter } from '@/components/public/PublicFooter';
 
 export function AuthCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col relative overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="absolute top-24 left-1/2 -translate-x-1/2 h-[420px] w-[720px] max-w-full rounded-full bg-brand/15 blur-3xl"
-      />
+    <div className="min-h-screen text-ink flex flex-col relative overflow-hidden">
       <PublicHeader />
       <main id={MAIN_ID} className="relative flex-1 flex items-center justify-center px-4 py-8 sm:p-6">
         <div className="w-full max-w-md bg-surface border border-line rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl shadow-black/20">

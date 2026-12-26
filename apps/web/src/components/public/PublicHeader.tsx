@@ -35,7 +35,7 @@ export function PublicHeader({ back = false, signIn = false, nav, cta, sticky = 
         {t('shell.skipToContent')}
       </a>
       <header
-        className={`${sticky ? 'sticky top-0 z-50' : 'relative'} border-b border-line bg-canvas/80 backdrop-blur-md px-4 sm:px-6 py-3 sm:py-4`}
+        className={`${sticky ? 'sticky top-0 z-50' : 'relative'} border-b border-line bg-canvas/60 backdrop-blur-xl px-4 sm:px-6 py-3 sm:py-4`}
       >
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">

@@ -32,7 +32,8 @@ export function shade([r, g, b]: Rgb, amount: number): Rgb {
 }
 
 const WHITE: Rgb = [255, 255, 255];
-export const CANVAS: Record<'dark' | 'light', Rgb> = { dark: [8, 11, 24], light: [236, 238, 252] };
+/** The --canvas tokens of globals.css (test/contrast.test.ts keeps them the same). */
+export const CANVAS: Record<'dark' | 'light', Rgb> = { dark: [25, 26, 64], light: [230, 232, 252] };
 
 /** The brand and hover colours as "r g b" token values, or null to keep the default palette. */
 export function brandTokens(hex: string | null | undefined, theme: 'dark' | 'light'): { brand: string; hover: string } | null {

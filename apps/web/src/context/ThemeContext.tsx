@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { crossFade } from '@/lib/motion';
 import { THEME_STORAGE_KEY } from '@/lib/theme-boot';
 
 type Theme = 'dark' | 'light';
@@ -48,13 +49,15 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const setTheme = (t: Theme) => {
-    setThemeState(t);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, t);
     } catch {
       // not saved; the choice still applies to this page
     }
-    applyTheme(t);
+    crossFade(() => {
+      applyTheme(t);
+      setThemeState(t);
+    });
   };
 
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');

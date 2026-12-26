@@ -194,7 +194,7 @@ export default function TeacherDashboard() {
                   <button
                     key={s.id}
                     onClick={() => show('grading', s.courseId)}
-                    className="w-full text-left bg-canvas rounded-xl p-3 border border-line hover:border-brand/40 flex items-center justify-between gap-2"
+                    className="w-full text-left bg-canvas rounded-xl p-3 border border-line hover:border-brand/40 flex items-center justify-between gap-2 lift"
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-ink truncate">{s.student}</div>

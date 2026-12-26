@@ -19,7 +19,7 @@ export function PublicFooter() {
   const t = useT();
   const pathname = usePathname();
   return (
-    <footer className="relative border-t border-line bg-canvas">
+    <footer className="relative border-t border-line bg-canvas/40">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-ink-subtle">
         <p className="text-center md:text-left">{t('site.home.footer.rights')}</p>
         <nav aria-label={t('site.footer.nav')}>

@@ -5,9 +5,15 @@ const config: Config = {
   content: ['./src/pages/**/*.{js,ts,jsx,tsx,mdx}', './src/components/**/*.{js,ts,jsx,tsx,mdx}', './src/app/**/*.{js,ts,jsx,tsx,mdx}'],
   theme: {
     extend: {
+      // Shadows take the theme's own tint (indigo) instead of plain black.
+      boxShadow: {
+        sm: '0 1px 2px 0 rgb(var(--shadow) / calc(0.25 * var(--shadow-strength)))',
+        md: '0 4px 10px -2px rgb(var(--shadow) / calc(0.3 * var(--shadow-strength)))',
+        lg: '0 10px 24px -6px rgb(var(--shadow) / calc(0.35 * var(--shadow-strength)))',
+        xl: '0 18px 36px -10px rgb(var(--shadow) / calc(0.4 * var(--shadow-strength)))',
+        '2xl': '0 28px 60px -14px rgb(var(--shadow) / calc(0.55 * var(--shadow-strength)))',
+      },
       colors: {
-        background: 'var(--background)',
-        foreground: 'var(--foreground)',
         canvas: 'rgb(var(--canvas) / <alpha-value>)',
         surface: 'rgb(var(--surface) / <alpha-value>)',
         raised: 'rgb(var(--raised) / <alpha-value>)',
